@@ -34,6 +34,10 @@ SharedConnection::CancelQuery(SharedConnectionQuery &query) noexcept
 
 	queries.erase(queries.iterator_to(query));
 
+	if (queries.empty())
+		/* nothing left to submit */
+		defer_submit_next.Cancel();
+
 	if (was_submitted) {
 		/* if the query currently "owns" the connection, it is
 		   usually not idle, but maybe it's waiting for
