@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cassert>
+#include <stdexcept>
 
 #include <sys/socket.h>
 
@@ -33,10 +34,39 @@ BreakConnection(SocketDescriptor s)
 	(void)s.ReadNoWait(buffer);
 }
 
+/**
+ * Breaks the #EventLoop after all pending deferred events have run.
+ */
+struct Breaker {
+	EventLoop &event_loop;
+
+	DeferEvent event{event_loop, BIND_THIS_METHOD(OnDeferred)};
+
+	explicit Breaker(EventLoop &_event_loop) noexcept
+		:event_loop(_event_loop) {}
+
+	void ScheduleIdle() noexcept {
+		event.ScheduleIdle();
+	}
+
+private:
+	void OnDeferred() noexcept {
+		event_loop.Break();
+	}
+};
+
 struct Query final : Pg::SharedConnectionQuery, Pg::AsyncResultHandler {
 	const char *query = "SELECT 1";
 
 	DeferEvent defer_cancel_event{GetEventLoop(), BIND_THIS_METHOD(Cancel)};
+
+	/**
+	 * This query will be canceled by OnPgConnectionAvailable()
+	 * or (deferred) by OnPgError().
+	 */
+	Query *cancel_other = nullptr;
+
+	DeferEvent defer_cancel_other_event{GetEventLoop(), BIND_THIS_METHOD(CancelOther)};
 
 	Pg::Result result;
 	std::exception_ptr error;
@@ -50,11 +80,42 @@ struct Query final : Pg::SharedConnectionQuery, Pg::AsyncResultHandler {
 
 	bool cancel = false, defer_cancel = false, disconnect = false, quit = false;
 
+	/**
+	 * Throw from OnPgConnectionAvailable()?
+	 */
+	bool fail = false;
+
+	/**
+	 * Release the connection from OnPgConnectionAvailable()
+	 * without sending a query?
+	 */
+	bool release = false;
+
+	bool available = false;
+
 	using Pg::SharedConnectionQuery::SharedConnectionQuery;
+
+	void CancelOther() noexcept {
+		assert(cancel_other != nullptr);
+		cancel_other->Cancel();
+	}
 
 	void OnPgConnectionAvailable(Pg::AsyncConnection &connection) override {
 		assert(!error);
 		assert(state == State::INIT);
+		assert(!available);
+
+		available = true;
+
+		if (fail)
+			throw std::runtime_error{"fail"};
+
+		if (release) {
+			Cancel();
+			if (cancel_other != nullptr)
+				CancelOther();
+			return;
+		}
 
 		state = State::SEND;
 		connection.SendQuery(*this, query);
@@ -71,6 +132,9 @@ struct Query final : Pg::SharedConnectionQuery, Pg::AsyncResultHandler {
 	void OnPgError(std::exception_ptr _error) noexcept override {
 		assert(!error);
 		error = std::move(_error);
+
+		if (cancel_other != nullptr)
+			defer_cancel_other_event.Schedule();
 
 		if (quit)
 			GetEventLoop().Break();
@@ -406,6 +470,185 @@ TEST(SharedConnection, Disconnect)
 
 	EXPECT_TRUE(last_query.result.IsDefined());
 	EXPECT_EQ(last_query.state, Query::State::END);
+
+	EXPECT_FALSE(handler.error);
+
+	if (handler.error)
+		std::rethrow_exception(handler.error);
+}
+
+/**
+ * Run one query to establish the connection and leave it idle.
+ */
+static void
+Connect(EventLoop &event_loop, Pg::SharedConnection &connection)
+{
+	Query query{connection};
+	query.quit = true;
+	connection.ScheduleQuery(query);
+	event_loop.Run();
+	ASSERT_EQ(query.state, Query::State::END);
+}
+
+/**
+ * Check that a query scheduled now is still submitted normally.
+ */
+static void
+CheckUsable(EventLoop &event_loop, Pg::SharedConnection &connection)
+{
+	Query query{connection};
+	query.quit = true;
+	connection.ScheduleQuery(query);
+	event_loop.Run();
+	EXPECT_TRUE(query.result.IsDefined());
+	EXPECT_EQ(query.state, Query::State::END);
+}
+
+/**
+ * Cancel (or destroy) a query on an idle connection before the
+ * deferred SubmitNext() runs.
+ */
+TEST(SharedConnection, CancelBeforeSubmit)
+{
+	const char *conninfo = getenv("PG_CONNINFO");
+	if (conninfo == nullptr) {
+		GTEST_SKIP();
+	}
+
+	const char *schema = getenv("PG_SCHEMA");
+	if (schema == nullptr)
+		schema = "";
+
+	EventLoop event_loop;
+	Breaker breaker{event_loop};
+	Handler handler;
+	Pg::SharedConnection connection{
+		event_loop,
+		{.connect = conninfo, .schema = schema},
+		handler,
+	};
+
+	Connect(event_loop, connection);
+
+	{
+		Query query{connection};
+		connection.ScheduleQuery(query);
+		query.Cancel();
+
+		breaker.ScheduleIdle();
+		event_loop.Run();
+
+		EXPECT_FALSE(query.available);
+		EXPECT_FALSE(query.error);
+	}
+
+	{
+		Query query{connection};
+		connection.ScheduleQuery(query);
+	}
+
+	breaker.ScheduleIdle();
+	event_loop.Run();
+
+	CheckUsable(event_loop, connection);
+
+	EXPECT_FALSE(handler.error);
+
+	if (handler.error)
+		std::rethrow_exception(handler.error);
+}
+
+/**
+ * The query owning the connection releases it, which schedules
+ * SubmitNext() for the next query, which gets canceled right away.
+ */
+TEST(SharedConnection, CancelAfterRelease)
+{
+	const char *conninfo = getenv("PG_CONNINFO");
+	if (conninfo == nullptr) {
+		GTEST_SKIP();
+	}
+
+	const char *schema = getenv("PG_SCHEMA");
+	if (schema == nullptr)
+		schema = "";
+
+	EventLoop event_loop;
+	Breaker breaker{event_loop};
+	Handler handler;
+	Pg::SharedConnection connection{
+		event_loop,
+		{.connect = conninfo, .schema = schema},
+		handler,
+	};
+
+	Connect(event_loop, connection);
+
+	Query a{connection}, b{connection};
+	a.release = true;
+	a.cancel_other = &b;
+
+	connection.ScheduleQuery(a);
+	connection.ScheduleQuery(b);
+
+	breaker.ScheduleIdle();
+	event_loop.Run();
+
+	EXPECT_TRUE(a.available);
+	EXPECT_FALSE(a.error);
+	EXPECT_FALSE(b.available);
+	EXPECT_FALSE(b.error);
+
+	CheckUsable(event_loop, connection);
+
+	EXPECT_FALSE(handler.error);
+
+	if (handler.error)
+		std::rethrow_exception(handler.error);
+}
+
+/**
+ * OnPgConnectionAvailable() throws, which schedules SubmitNext() for
+ * the next query, which gets canceled before that runs.
+ */
+TEST(SharedConnection, CancelAfterError)
+{
+	const char *conninfo = getenv("PG_CONNINFO");
+	if (conninfo == nullptr) {
+		GTEST_SKIP();
+	}
+
+	const char *schema = getenv("PG_SCHEMA");
+	if (schema == nullptr)
+		schema = "";
+
+	EventLoop event_loop;
+	Breaker breaker{event_loop};
+	Handler handler;
+	Pg::SharedConnection connection{
+		event_loop,
+		{.connect = conninfo, .schema = schema},
+		handler,
+	};
+
+	Connect(event_loop, connection);
+
+	Query a{connection}, b{connection};
+	a.fail = true;
+	a.cancel_other = &b;
+
+	connection.ScheduleQuery(a);
+	connection.ScheduleQuery(b);
+
+	breaker.ScheduleIdle();
+	event_loop.Run();
+
+	EXPECT_TRUE(a.available);
+	EXPECT_TRUE(a.error);
+	EXPECT_FALSE(b.available);
+	EXPECT_FALSE(b.error);
+
+	CheckUsable(event_loop, connection);
 
 	EXPECT_FALSE(handler.error);
 
