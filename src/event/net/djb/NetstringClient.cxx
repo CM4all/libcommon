@@ -54,6 +54,11 @@ NetstringClient::Request(FileDescriptor _out_fd, FileDescriptor _in_fd,
 void
 NetstringClient::OnEvent(unsigned events) noexcept
 try {
+	/* on HANGUP or ERROR, let write()/read() report the
+	   condition */
+	if (events & SocketEvent::IMPLICIT_FLAGS)
+		events |= event.GetScheduledFlags();
+
 	if (events & SocketEvent::WRITE) {
 		switch (write.Write(out_fd)) {
 		case MultiWriteBuffer::Result::MORE:
