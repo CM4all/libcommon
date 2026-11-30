@@ -8,12 +8,19 @@
 #include "lib/avahi/Arch.hxx"
 #include "lib/avahi/Weight.hxx"
 
+#include <cassert>
+#include <cmath> // for std::isfinite()
+
 namespace RendezvousHashing {
 
 void
 Node::Update(const InetAddress &_address,
 	     Arch _arch, double _weight) noexcept
 {
+	/* a NaN score would break Compare() */
+	assert(std::isfinite(_weight));
+	assert(_weight > 0);
+
 	address = _address;
 	arch = _arch;
 	negative_weight = -_weight;

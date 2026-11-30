@@ -54,6 +54,9 @@ class Node {
 public:
 	constexpr Node() noexcept = default;
 
+	/**
+	 * @param _weight a finite positive number
+	 */
 	void Update(const InetAddress &_address,
 		    Arch _arch, double _weight) noexcept;
 
