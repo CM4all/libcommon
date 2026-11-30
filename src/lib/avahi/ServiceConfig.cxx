@@ -53,7 +53,7 @@ ServiceConfig::ParseLine(const char *word, FileLineParser &line)
 		if (endptr == s || *endptr != '\0')
 			throw LineParser::Error("Failed to parse number");
 
-		if (weight <= 0 || weight > 1e6f)
+		if (!(weight > 0 && weight <= 1e6f))
 			throw LineParser::Error("Bad zeroconf_weight value");
 
 		return true;
