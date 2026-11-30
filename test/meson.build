@@ -12,6 +12,9 @@ subdir('http')
 subdir('io')
 subdir('io/config')
 subdir('net')
+if is_variable('net_rh_dep')
+  subdir('net/rh')
+endif
 if is_variable('avahi_dep') and avahi_dep.found()
   subdir('lib/avahi')
 endif
