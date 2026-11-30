@@ -89,6 +89,8 @@ try {
 		}
 	}
 } catch (...) {
+	event.Cancel();
+	timeout_event.Cancel();
 	handler.OnNetstringError(std::current_exception());
 }
 
