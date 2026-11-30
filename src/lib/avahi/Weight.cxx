@@ -30,7 +30,9 @@ GetWeightFromTxt(AvahiStringList *txt) noexcept
 
 	char *endptr;
 	double value = strtod(s, &endptr);
-	if (endptr == s || *endptr != '\0' || value <= 0 || value > 1e6)
+	if (endptr == s || *endptr != '\0' ||
+	    /* this also rejects NaN */
+	    !(value > 0 && value <= 1e6))
 		/* parser failed: fall back to default value */
 		return 1.0;
 
