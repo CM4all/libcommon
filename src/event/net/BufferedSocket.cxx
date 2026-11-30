@@ -114,7 +114,12 @@ BufferedSocket::UringReceive::OnUringCompletion(int res) noexcept
 		buffer.Append(static_cast<std::size_t>(res));
 		parent.DeferRead();
 	} else if (res == 0) {
-		(void)parent.ClosedByPeer();
+		/* the handler closes the socket, which deletes this
+		   object */
+		auto &p = parent;
+		if (p.ClosedByPeer() == ClosedByPeerResult::OK)
+			/* submit the remaining data to the handler */
+			p.DeferRead();
 	} else {
 		parent.OnSocketError(-res);
 	}
