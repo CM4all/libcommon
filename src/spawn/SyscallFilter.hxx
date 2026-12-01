@@ -23,7 +23,7 @@ ForbidUserNamespace(Seccomp::Filter &sf);
 
 /**
  * Add rules which return EPERM upon attempting to join a multicast
- * group.
+ * group.  On i386, all setsockopt() calls via socketcall() fail.
  */
 void
 ForbidMulticast(Seccomp::Filter &sf);

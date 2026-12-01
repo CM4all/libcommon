@@ -10,6 +10,7 @@
 
 #include <sys/socket.h>
 #include <netinet/in.h>
+#include <linux/net.h> // for SYS_SETSOCKOPT
 #include <sched.h>
 
 #define HAVE_LIBSECCOMP_VERSION(major, minor)				\
@@ -223,6 +224,11 @@ ForbidMulticast(Seccomp::Filter &sf)
 	};
 
 	AddSetSockOpts(sf, SCMP_ACT_ERRNO(EPERM), IPPROTO_IPV6, forbidden_ipv6);
+
+	/* on i386, setsockopt() can also be called via socketcall(),
+	   whose arguments cannot be inspected */
+	sf.AddRule(SCMP_ACT_ERRNO(EPERM), SCMP_SYS(socketcall),
+		   Seccomp::Arg(0) == SYS_SETSOCKOPT);
 }
 
 void
