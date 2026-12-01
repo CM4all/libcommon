@@ -30,7 +30,6 @@ SharedConnection::CancelQuery(SharedConnectionQuery &query) noexcept
 	assert(query.IsScheduled());
 
 	const bool was_submitted = WasSubmitted(query);
-	submitted = false;
 
 	queries.erase(queries.iterator_to(query));
 
@@ -39,6 +38,8 @@ SharedConnection::CancelQuery(SharedConnectionQuery &query) noexcept
 		defer_submit_next.Cancel();
 
 	if (was_submitted) {
+		submitted = false;
+
 		/* if the query currently "owns" the connection, it is
 		   usually not idle, but maybe it's waiting for
 		   something else inbetween two queries, so we need to
