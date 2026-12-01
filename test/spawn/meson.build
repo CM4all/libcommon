@@ -10,3 +10,21 @@ test(
     ],
   ),
 )
+
+if is_variable('libseccomp') and libseccomp.found()
+  test(
+    'TestSyscallFilter',
+    executable(
+      'TestSyscallFilter',
+      'TestSyscallFilter.cxx',
+      '../../src/spawn/SeccompFilter.cxx',
+      '../../src/spawn/SyscallFilter.cxx',
+      include_directories: inc,
+      dependencies: [
+        gtest,
+        libseccomp,
+        fmt_dep,
+      ],
+    ),
+  )
+endif
