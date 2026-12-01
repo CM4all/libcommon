@@ -120,6 +120,9 @@ struct Query final : Pg::SharedConnectionQuery, Pg::AsyncResultHandler {
 		state = State::SEND;
 		connection.SendQuery(*this, query);
 
+		if (cancel_other != nullptr)
+			CancelOther();
+
 		if (cancel)
 			Cancel();
 		else if (defer_cancel)
@@ -649,6 +652,99 @@ TEST(SharedConnection, CancelAfterError)
 	EXPECT_FALSE(b.error);
 
 	CheckUsable(event_loop, connection);
+
+	EXPECT_FALSE(handler.error);
+
+	if (handler.error)
+		std::rethrow_exception(handler.error);
+}
+
+/**
+ * Cancel a queued query while the front query is in flight, then
+ * cancel the front query.
+ */
+TEST(SharedConnection, CancelQueuedThenFront)
+{
+	const char *conninfo = getenv("PG_CONNINFO");
+	if (conninfo == nullptr) {
+		GTEST_SKIP();
+	}
+
+	const char *schema = getenv("PG_SCHEMA");
+	if (schema == nullptr)
+		schema = "";
+
+	EventLoop event_loop;
+	Handler handler;
+	Pg::SharedConnection connection{
+		event_loop,
+		{.connect = conninfo, .schema = schema},
+		handler,
+	};
+
+	Connect(event_loop, connection);
+
+	Query a{connection}, b{connection};
+	a.cancel_other = &b;
+	a.cancel = true;
+
+	connection.ScheduleQuery(a);
+	connection.ScheduleQuery(b);
+
+	CheckUsable(event_loop, connection);
+
+	EXPECT_TRUE(a.available);
+	EXPECT_FALSE(a.result.IsDefined());
+	EXPECT_EQ(a.state, Query::State::SEND);
+	EXPECT_FALSE(a.error);
+	EXPECT_FALSE(b.available);
+	EXPECT_FALSE(b.error);
+
+	EXPECT_FALSE(handler.error);
+
+	if (handler.error)
+		std::rethrow_exception(handler.error);
+}
+
+/**
+ * Cancel a queued query while the front query is in flight, and let
+ * the front query finish.
+ */
+TEST(SharedConnection, CancelQueuedThenFinish)
+{
+	const char *conninfo = getenv("PG_CONNINFO");
+	if (conninfo == nullptr) {
+		GTEST_SKIP();
+	}
+
+	const char *schema = getenv("PG_SCHEMA");
+	if (schema == nullptr)
+		schema = "";
+
+	EventLoop event_loop;
+	Handler handler;
+	Pg::SharedConnection connection{
+		event_loop,
+		{.connect = conninfo, .schema = schema},
+		handler,
+	};
+
+	Connect(event_loop, connection);
+
+	Query a{connection}, b{connection};
+	a.cancel_other = &b;
+
+	connection.ScheduleQuery(a);
+	connection.ScheduleQuery(b);
+
+	CheckUsable(event_loop, connection);
+
+	EXPECT_TRUE(a.available);
+	EXPECT_TRUE(a.result.IsDefined());
+	EXPECT_EQ(a.state, Query::State::END);
+	EXPECT_FALSE(a.error);
+	EXPECT_FALSE(b.available);
+	EXPECT_FALSE(b.error);
 
 	EXPECT_FALSE(handler.error);
 
