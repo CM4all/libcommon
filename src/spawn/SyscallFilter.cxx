@@ -175,8 +175,8 @@ AddSetSockOpts(Seccomp::Filter &sf, uint32_t action,
 
 	for (int optname : optnames)
 		sf.AddRule(action, SCMP_SYS(setsockopt),
-			   Arg(1) == level,
-			   Arg(2) == optname);
+			   Arg(1).EqualLow32(level),
+			   Arg(2).EqualLow32(optname));
 }
 
 void
@@ -228,7 +228,7 @@ ForbidMulticast(Seccomp::Filter &sf)
 	/* on i386, setsockopt() can also be called via socketcall(),
 	   whose arguments cannot be inspected */
 	sf.AddRule(SCMP_ACT_ERRNO(EPERM), SCMP_SYS(socketcall),
-		   Seccomp::Arg(0) == SYS_SETSOCKOPT);
+		   Seccomp::Arg(0).EqualLow32(SYS_SETSOCKOPT));
 }
 
 void
