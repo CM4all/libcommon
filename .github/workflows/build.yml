@@ -2,7 +2,7 @@
 on:
   workflow_dispatch:
   push:
-    paths-ignore:
+    paths-igore:
       - 'fuzzer/**'
     branches:
       - master
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - id: checkout
         uses: actions/checkout@v7
