@@ -101,6 +101,15 @@ public:
 		return MaskedArg(arg, mask);
 	}
 
+	/**
+	 * Compare only the lower 32 bits.  Use this for "int"
+	 * parameters in deny rules, because the kernel ignores the
+	 * upper 32 bits.
+	 */
+	constexpr auto EqualLow32(uint32_t datum) const {
+		return SCMP_CMP(arg, SCMP_CMP_MASKED_EQ, 0xffffffff, datum);
+	}
+
 private:
 	/**
 	 * Internal helper class.  Do not use directly.
