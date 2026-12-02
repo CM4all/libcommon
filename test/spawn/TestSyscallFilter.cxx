@@ -14,6 +14,7 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 #ifdef __x86_64__
@@ -42,6 +43,24 @@ AddMembership(int fd) noexcept
 		? 0
 		: errno;
 }
+
+#if __SIZEOF_LONG__ == 8
+
+/**
+ * Like AddMembership(), but pass "level" and "optname" as 64 bit
+ * values to the raw system call.
+ */
+static int
+AddMembershipRaw(int fd, long level, long optname) noexcept
+{
+	const auto mreq = MakeMembershipRequest();
+	return syscall(SYS_setsockopt, long{fd}, level, optname,
+		       &mreq, long{sizeof(mreq)}) == 0
+		? 0
+		: errno;
+}
+
+#endif
 
 #ifdef __x86_64__
 
@@ -101,6 +120,17 @@ CheckForbidMulticast()
 
 	if (AddMembership(fd) != EPERM)
 		return 1;
+
+#if __SIZEOF_LONG__ == 8
+	/* the kernel ignores the upper 32 bits of "int" parameters */
+	if (AddMembershipRaw(fd, 1L << 32 | IPPROTO_IP,
+			     IP_ADD_MEMBERSHIP) != EPERM)
+		return 4;
+
+	if (AddMembershipRaw(fd, IPPROTO_IP,
+			     1L << 32 | IP_ADD_MEMBERSHIP) != EPERM)
+		return 5;
+#endif
 
 	/* other options are still allowed */
 	if (int value = 1;
