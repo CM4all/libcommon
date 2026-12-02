@@ -15,7 +15,7 @@ subdir('net')
 if is_variable('net_rh_dep')
   subdir('net/rh')
 endif
-if is_variable('avahi_dep') and avahi_dep.found()
+if is_variable('avahi_dep')
   subdir('lib/avahi')
 endif
 if is_variable('event_net_dep')
