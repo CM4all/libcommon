@@ -20,6 +20,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <array>
 #include <stdexcept>
 
 using std::string_view_literals::operator""sv;
@@ -139,3 +140,44 @@ TEST(JWTOsslJWK, Ed25519)
 	ASSERT_TRUE(key);
 	EXPECT_THROW(ToJWK(*key), std::invalid_argument);
 }
+
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+
+static void
+ExpectMlDsaJWK(int type, std::string_view alg, std::size_t pub_size)
+{
+	const auto key = GenerateMlDsaKey(type);
+	const auto jwk = ToJWK(*key);
+
+	EXPECT_EQ(jwk.size(), 3u);
+	EXPECT_EQ(jwk.at("kty"sv).get<std::string_view>(), "AKP"sv);
+	EXPECT_EQ(jwk.at("alg"sv).get<std::string_view>(), alg);
+
+	std::array<std::byte, 4096> expected_pub;
+	std::size_t expected_pub_size = expected_pub.size();
+	ASSERT_TRUE(EVP_PKEY_get_raw_public_key(key.get(),
+						reinterpret_cast<unsigned char *>(expected_pub.data()),
+						&expected_pub_size));
+	ASSERT_EQ(expected_pub_size, pub_size);
+
+	const auto actual_pub = DecodeJWKCoordinate(jwk, "pub"sv);
+	EXPECT_EQ(ToStringView(actual_pub),
+		  ToStringView(std::span{expected_pub}.first(pub_size)));
+}
+
+TEST(JWTOsslJWK, MlDsa44)
+{
+	ExpectMlDsaJWK(EVP_PKEY_ML_DSA_44, "ML-DSA-44"sv, 1312);
+}
+
+TEST(JWTOsslJWK, MlDsa65)
+{
+	ExpectMlDsaJWK(EVP_PKEY_ML_DSA_65, "ML-DSA-65"sv, 1952);
+}
+
+TEST(JWTOsslJWK, MlDsa87)
+{
+	ExpectMlDsaJWK(EVP_PKEY_ML_DSA_87, "ML-DSA-87"sv, 2592);
+}
+
+#endif // OpenSSL 3.5

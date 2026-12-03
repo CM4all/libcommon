@@ -101,3 +101,34 @@ TEST(JWTOsslJWS, UnsupportedKeyType)
 	EXPECT_THROW(JWS::Sign(*key, header_b64, payload_b64),
 		     std::invalid_argument);
 }
+
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+
+static void
+TestMlDsa(int type, std::string_view alg, std::size_t sig_size)
+{
+	const auto key = GenerateMlDsaKey(type);
+	EXPECT_EQ(JWS::GetAlg(*key), alg);
+
+	const auto sig_b64 = JWS::Sign(*key, header_b64, payload_b64);
+	const auto sig = DecodeUrlSafeBase64(sig_b64);
+	ASSERT_EQ(sig.size(), sig_size);
+	EXPECT_TRUE(Verify(*key, nullptr, sig));
+}
+
+TEST(JWTOsslJWS, MlDsa44)
+{
+	TestMlDsa(EVP_PKEY_ML_DSA_44, "ML-DSA-44"sv, 2420);
+}
+
+TEST(JWTOsslJWS, MlDsa65)
+{
+	TestMlDsa(EVP_PKEY_ML_DSA_65, "ML-DSA-65"sv, 3309);
+}
+
+TEST(JWTOsslJWS, MlDsa87)
+{
+	TestMlDsa(EVP_PKEY_ML_DSA_87, "ML-DSA-87"sv, 4627);
+}
+
+#endif // OpenSSL 3.5
