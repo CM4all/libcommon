@@ -20,6 +20,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include <stdexcept>
+
 using std::string_view_literals::operator""sv;
 
 static AllocatedArray<std::byte>
@@ -117,4 +119,23 @@ TEST(JWTOsslJWK, PadsLeadingZeroCoordinate)
 	ASSERT_TRUE(expected_x.front() == std::byte{0} || expected_y.front() == std::byte{0});
 
 	ExpectEcJWK(*key, "P-256"sv, 32);
+}
+
+TEST(JWTOsslJWK, Secp256k1)
+{
+	const auto key = GenerateEcKey(NID_secp256k1);
+	EXPECT_THROW(ToJWK(*key), std::invalid_argument);
+}
+
+TEST(JWTOsslJWK, BrainpoolP256r1)
+{
+	const auto key = GenerateEcKey(NID_brainpoolP256r1);
+	EXPECT_THROW(ToJWK(*key), std::invalid_argument);
+}
+
+TEST(JWTOsslJWK, Ed25519)
+{
+	const UniqueEVP_PKEY key{EVP_PKEY_Q_keygen(nullptr, nullptr, "ED25519")};
+	ASSERT_TRUE(key);
+	EXPECT_THROW(ToJWK(*key), std::invalid_argument);
 }
