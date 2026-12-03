@@ -12,6 +12,14 @@
 std::unique_ptr<char[]>
 GetStringParam(const EVP_PKEY &key, const char *name);
 
+/**
+ * Returns the NID of the curve of the specified EC key.
+ *
+ * Throws on error.
+ */
+int
+GetEcCurveNid(const EVP_PKEY &key);
+
 template<bool clear>
 inline UniqueBIGNUM<clear>
 GetBNParam(const EVP_PKEY &key, const char *name)

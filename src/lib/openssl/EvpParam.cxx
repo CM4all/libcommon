@@ -4,6 +4,9 @@
 
 #include "EvpParam.hxx"
 
+#include <openssl/core_names.h>
+#include <openssl/objects.h>
+
 std::unique_ptr<char[]>
 GetStringParam(const EVP_PKEY &key, const char *name)
 {
@@ -17,4 +20,15 @@ GetStringParam(const EVP_PKEY &key, const char *name)
 		throw SslError{};
 
 	return result;
+}
+
+int
+GetEcCurveNid(const EVP_PKEY &key)
+{
+	const auto name = GetStringParam(key, OSSL_PKEY_PARAM_GROUP_NAME);
+	const int nid = OBJ_sn2nid(name.get());
+	if (nid == NID_undef)
+		throw SslError{"Unknown EC curve"};
+
+	return nid;
 }
