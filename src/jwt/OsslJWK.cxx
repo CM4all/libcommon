@@ -12,8 +12,11 @@
 #include <openssl/evp.h>
 #include <openssl/core_names.h>
 
+#include <openssl/obj_mac.h>
+
 #include <nlohmann/json.hpp>
 
+#include <cassert>
 #include <stdexcept>
 #include <vector>
 
@@ -35,23 +38,24 @@ RSAToJWK(const EVP_PKEY &key)
 }
 
 struct EcJWKParams {
+	int nid;
 	const char *curve_name;
 	unsigned bits;
 };
 
 static constexpr EcJWKParams ec_jwk_params[] = {
-	{ "P-256", 256 },
-	{ "P-384", 384 },
-	{ "P-521", 521 },
+	{ NID_X9_62_prime256v1, "P-256", 256 },
+	{ NID_secp384r1, "P-384", 384 },
+	{ NID_secp521r1, "P-521", 521 },
 };
 
 static const EcJWKParams &
 GetEcJWKParams(const EVP_PKEY &key)
 {
-	const unsigned bits = EVP_PKEY_get_bits(&key);
+	const int nid = GetEcCurveNid(key);
 
 	for (const auto &i : ec_jwk_params)
-		if (i.bits == bits)
+		if (i.nid == nid)
 			return i;
 
 	throw std::invalid_argument{"Unsupported EC group"};
