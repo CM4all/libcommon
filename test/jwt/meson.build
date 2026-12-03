@@ -9,6 +9,7 @@ test(
     'TestEdDSA.cxx',
     'TestES256.cxx',
     'TestOsslJWK.cxx',
+    'TestOsslJWS.cxx',
     include_directories: inc,
     dependencies: [gtest, jwt_dep],
   ),

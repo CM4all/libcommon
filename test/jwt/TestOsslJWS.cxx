@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: BSD-2-Clause
+// Copyright CM4all GmbH
+// author: Max Kellermann <max.kellermann@ionos.com>
+
+#include "jwt/OsslJWS.hxx"
+#include "lib/sodium/Base64Alloc.hxx"
+#include "lib/openssl/BN.hxx"
+#include "lib/openssl/EC.hxx"
+#include "lib/openssl/Key.hxx"
+#include "lib/openssl/UniqueEVP.hxx"
+#include "util/AllocatedArray.hxx"
+#include "util/AllocatedString.hxx"
+
+#include <gtest/gtest.h>
+
+#include <openssl/evp.h>
+#include <openssl/obj_mac.h>
+
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+using std::string_view_literals::operator""sv;
+
+static constexpr std::string_view header_b64 = "eyJhbGciOiJ0ZXN0In0"sv;
+static constexpr std::string_view payload_b64 = "eyJmb28iOiJiYXIifQ"sv;
+
+static bool
+Verify(EVP_PKEY &key, const EVP_MD *md, std::span<const std::byte> sig)
+{
+	std::string tbs{header_b64};
+	tbs.push_back('.');
+	tbs.append(payload_b64);
+
+	const UniqueEVP_MD_CTX ctx{EVP_MD_CTX_new()};
+	if (!ctx ||
+	    EVP_DigestVerifyInit(ctx.get(), nullptr, md, nullptr, &key) <= 0)
+		throw std::runtime_error{"EVP_DigestVerifyInit() failed"};
+
+	return EVP_DigestVerify(ctx.get(),
+				reinterpret_cast<const unsigned char *>(sig.data()),
+				sig.size(),
+				reinterpret_cast<const unsigned char *>(tbs.data()),
+				tbs.size()) == 1;
+}
+
+/**
+ * Convert a JOSE ES256 signature to DER.
+ */
+static std::vector<unsigned char>
+ES256ToDer(std::span<const std::byte> sig)
+{
+	const auto esig = NewUniqueECDSA_SIG(BN_bin2bn<false>(sig.first(32)),
+					     BN_bin2bn<false>(sig.subspan(32)));
+
+	std::vector<unsigned char> der(i2d_ECDSA_SIG(esig.get(), nullptr));
+	unsigned char *p = der.data();
+	i2d_ECDSA_SIG(esig.get(), &p);
+	return der;
+}
+
+TEST(JWTOsslJWS, RS256)
+{
+	const auto key = GenerateRsaKey(2048);
+	EXPECT_EQ(JWS::GetAlg(*key), "RS256"sv);
+
+	const auto sig_b64 = JWS::Sign(*key, header_b64, payload_b64);
+	const auto sig = DecodeUrlSafeBase64(sig_b64);
+	ASSERT_EQ(sig.size(), 256u);
+	EXPECT_TRUE(Verify(*key, EVP_sha256(), sig));
+}
+
+TEST(JWTOsslJWS, ES256)
+{
+	const auto key = GenerateEcKey(NID_X9_62_prime256v1);
+	EXPECT_EQ(JWS::GetAlg(*key), "ES256"sv);
+
+	const auto sig_b64 = JWS::Sign(*key, header_b64, payload_b64);
+	const auto sig = DecodeUrlSafeBase64(sig_b64);
+	ASSERT_EQ(sig.size(), 64u);
+
+	const auto der = ES256ToDer(sig);
+	EXPECT_TRUE(Verify(*key, EVP_sha256(), std::as_bytes(std::span{der})));
+}
+
+TEST(JWTOsslJWS, UnsupportedCurve)
+{
+	for (int nid : {NID_secp384r1, NID_secp521r1, NID_secp256k1}) {
+		const auto key = GenerateEcKey(nid);
+		EXPECT_THROW(JWS::GetAlg(*key), std::invalid_argument);
+		EXPECT_THROW(JWS::Sign(*key, header_b64, payload_b64),
+			     std::invalid_argument);
+	}
+}
+
+TEST(JWTOsslJWS, UnsupportedKeyType)
+{
+	const UniqueEVP_PKEY key{EVP_PKEY_Q_keygen(nullptr, nullptr, "ED25519")};
+	ASSERT_TRUE(key);
+	EXPECT_THROW(JWS::GetAlg(*key), std::invalid_argument);
+	EXPECT_THROW(JWS::Sign(*key, header_b64, payload_b64),
+		     std::invalid_argument);
+}
