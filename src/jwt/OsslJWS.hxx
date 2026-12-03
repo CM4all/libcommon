@@ -14,7 +14,8 @@ namespace JWS {
 
 /**
  * Returns the "alg" (Algorithm) Header Parameter Values for JWS for
- * the specified key.  The digest algorithm is assumed to be SHA2-256.
+ * the specified key.  The digest algorithm is assumed to be SHA2-256,
+ * and EC keys must be on the P-256 curve.
  *
  * Throws on error.
  *
@@ -30,7 +31,7 @@ GetAlg(const EVP_PKEY &key);
  *
  * @param header_b64 the UrlSafeBase64 of the JWT header
  * @param payload_b64 the UrlSafeBase64 of the payload
- * @return UrlSafeBase64 of the RSA signature
+ * @return UrlSafeBase64 of the signature
  */
 AllocatedString
 Sign(EVP_PKEY &key, std::string_view header_b64,
