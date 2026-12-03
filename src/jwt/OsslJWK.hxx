@@ -11,7 +11,8 @@
 #include <nlohmann/json_fwd.hpp>
 
 /**
- * Generate a JWK from the specified OpenSSL public key.
+ * Generate a JWK from the specified OpenSSL public key.  ML-DSA keys
+ * (RFC 9964, key type "AKP") are supported with OpenSSL 3.5 or later.
  *
  * Throws on error.
  */

@@ -3,8 +3,10 @@
 // author: Max Kellermann <max.kellermann@ionos.com>
 
 #include "OsslJWK.hxx"
+#include "OsslJWS.hxx"
 #include "lib/sodium/Base64Alloc.hxx"
 #include "lib/openssl/BNAlloc.hxx"
+#include "lib/openssl/Error.hxx"
 #include "lib/openssl/EvpParam.hxx"
 #include "util/AllocatedArray.hxx"
 #include "util/AllocatedString.hxx"
@@ -80,6 +82,31 @@ ECToJWK(const EVP_PKEY &key)
 	};
 }
 
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+
+static nlohmann::json
+MlDsaToJWK(const EVP_PKEY &key)
+{
+	std::size_t length;
+	if (!EVP_PKEY_get_raw_public_key(&key, nullptr, &length))
+		throw SslError{"EVP_PKEY_get_raw_public_key() failed"};
+
+	AllocatedArray<std::byte> pub{length};
+	if (!EVP_PKEY_get_raw_public_key(&key, reinterpret_cast<unsigned char *>(pub.data()),
+					 &length))
+		throw SslError{"EVP_PKEY_get_raw_public_key() failed"};
+
+	assert(length == pub.size());
+
+	return {
+		{ "alg"sv, JWS::GetAlg(key) },
+		{ "kty"sv, "AKP"sv },
+		{ "pub"sv, UrlSafeBase64(pub).c_str() },
+	};
+}
+
+#endif // OpenSSL 3.5
+
 nlohmann::json
 ToJWK(const EVP_PKEY &key)
 {
@@ -91,6 +118,18 @@ ToJWK(const EVP_PKEY &key)
 		return ECToJWK(key);
 
 	default:
-		throw std::invalid_argument{"Unsupported key type"};
+		break;
 	}
+
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+	/* EVP_PKEY_get_base_id() returns 0 for ML-DSA keys */
+	switch (EVP_PKEY_get_id(&key)) {
+	case EVP_PKEY_ML_DSA_44:
+	case EVP_PKEY_ML_DSA_65:
+	case EVP_PKEY_ML_DSA_87:
+		return MlDsaToJWK(key);
+	}
+#endif
+
+	throw std::invalid_argument{"Unsupported key type"};
 }
