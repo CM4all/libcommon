@@ -10,6 +10,7 @@
 
 #include "UniqueEVP.hxx"
 
+#include <openssl/opensslv.h>
 #include <openssl/ossl_typ.h>
 
 #include <span>
@@ -30,6 +31,27 @@ GenerateEcKey(int curve_nid);
  */
 UniqueEVP_PKEY
 GenerateEcKey();
+
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+
+/**
+ * Generate a new ML-DSA (FIPS 204) key.
+ *
+ * Throws #SslError on error.
+ *
+ * @param type EVP_PKEY_ML_DSA_44, EVP_PKEY_ML_DSA_65 or
+ * EVP_PKEY_ML_DSA_87
+ */
+UniqueEVP_PKEY
+GenerateMlDsaKey(int type);
+
+/**
+ * This overload uses `EVP_PKEY_ML_DSA_65`.
+ */
+UniqueEVP_PKEY
+GenerateMlDsaKey();
+
+#endif // OpenSSL 3.5
 
 /**
  * Decode a private key encoded with DER.  It is a wrapper for

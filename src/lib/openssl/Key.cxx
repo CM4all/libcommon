@@ -60,6 +60,35 @@ GenerateEcKey()
 	return GenerateEcKey(NID_X9_62_prime256v1);
 }
 
+#if OPENSSL_VERSION_NUMBER >= 0x30500000L
+
+UniqueEVP_PKEY
+GenerateMlDsaKey(int type)
+{
+	ERR_clear_error();
+
+	const UniqueEVP_PKEY_CTX ctx(EVP_PKEY_CTX_new_id(type, nullptr));
+	if (!ctx)
+		throw SslError("EVP_PKEY_CTX_new_id() failed");
+
+	if (EVP_PKEY_keygen_init(ctx.get()) <= 0)
+		throw SslError("EVP_PKEY_keygen_init() failed");
+
+	EVP_PKEY *pkey = nullptr;
+	if (EVP_PKEY_keygen(ctx.get(), &pkey) <= 0)
+		throw SslError("EVP_PKEY_keygen() failed");
+
+	return UniqueEVP_PKEY{pkey};
+}
+
+UniqueEVP_PKEY
+GenerateMlDsaKey()
+{
+	return GenerateMlDsaKey(EVP_PKEY_ML_DSA_65);
+}
+
+#endif // OpenSSL 3.5
+
 UniqueEVP_PKEY
 DecodeDerKey(std::span<const std::byte> der)
 {
