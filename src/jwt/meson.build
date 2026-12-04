@@ -4,14 +4,18 @@ if not sodium_dep.found() or not nlohmann_json_dep.found()
 endif
 
 jwt_sources = []
+jwt_dependencies = []
 
-if crypto_dep.found()
+if is_variable('crypto_dep') and crypto_dep.found()
   jwt_sources += [
     'ES256.cxx',
     'RS256.cxx',
     'OsslJWK.cxx',
     'OsslJWS.cxx',
   ]
+  jwt_crypto_dep = crypto_dep
+else
+  jwt_crypto_dep = dependency('', required: false)
 endif
 
 jwt = static_library(
@@ -21,7 +25,7 @@ jwt = static_library(
   'EdDSA.cxx',
   include_directories: inc,
   dependencies: [
-    crypto_dep,
+    jwt_crypto_dep,
     sodium_dep,
     nlohmann_json_dep,
   ],
@@ -30,7 +34,7 @@ jwt = static_library(
 jwt_dep = declare_dependency(
   link_with: jwt,
   dependencies: [
-    crypto_dep,
+    jwt_crypto_dep,
     nlohmann_json_dep,
   ],
 )
