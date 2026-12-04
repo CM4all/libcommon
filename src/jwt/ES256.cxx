@@ -7,6 +7,7 @@
 #include "lib/sodium/SHA256.hxx"
 #include "lib/openssl/BN.hxx"
 #include "lib/openssl/Error.hxx"
+#include "lib/openssl/EvpDigest.hxx"
 #include "lib/openssl/UniqueEVP.hxx"
 #include "lib/openssl/UniqueEC.hxx"
 #include "lib/openssl/AllocateSign.hxx"
@@ -100,6 +101,35 @@ SignES256(EVP_PKEY &key, std::string_view protected_header_b64,
 	sha256.Update(AsBytes(payload_b64));
 
 	return SignECDSA(key, *EVP_sha256(), sha256.Final(), 32);
+}
+
+template<std::size_t digest_size>
+static AllocatedString
+SignECDSA(EVP_PKEY &key, const EVP_MD &md, std::size_t component_size,
+	  std::string_view protected_header_b64, std::string_view payload_b64)
+{
+	EvpDigestContext digest{&md};
+	digest.Update(protected_header_b64);
+	digest.Update("."sv);
+	digest.Update(payload_b64);
+
+	return SignECDSA(key, md, digest.Final<digest_size>(), component_size);
+}
+
+AllocatedString
+SignES384(EVP_PKEY &key, std::string_view protected_header_b64,
+	  std::string_view payload_b64)
+{
+	return SignECDSA<48>(key, *EVP_sha384(), 48,
+			     protected_header_b64, payload_b64);
+}
+
+AllocatedString
+SignES512(EVP_PKEY &key, std::string_view protected_header_b64,
+	  std::string_view payload_b64)
+{
+	return SignECDSA<64>(key, *EVP_sha512(), 66,
+			     protected_header_b64, payload_b64);
 }
 
 } // namespace JWT

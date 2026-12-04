@@ -47,4 +47,26 @@ AllocatedString
 SignES256(EVP_PKEY &key, std::string_view header_b64,
 	  std::string_view payload_b64);
 
+/**
+ * Create a JWT ES384 signature (P-384 and SHA-384).
+ *
+ * Throws on (OpenSSL/libcrypto) error.
+ *
+ * @see RFC 7518 section 3.4
+ */
+AllocatedString
+SignES384(EVP_PKEY &key, std::string_view header_b64,
+	  std::string_view payload_b64);
+
+/**
+ * Create a JWT ES512 signature (P-521 and SHA-512).
+ *
+ * Throws on (OpenSSL/libcrypto) error.
+ *
+ * @see RFC 7518 section 3.4
+ */
+AllocatedString
+SignES512(EVP_PKEY &key, std::string_view header_b64,
+	  std::string_view payload_b64);
+
 } // namespace JWT
