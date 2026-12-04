@@ -26,11 +26,41 @@ using std::string_view_literals::operator""sv;
 
 namespace JWS {
 
-static void
-CheckES256Key(const EVP_PKEY &key)
+static std::string_view
+GetEcAlg(const EVP_PKEY &key)
 {
-	if (GetEcCurveNid(key) != NID_X9_62_prime256v1)
+	switch (GetEcCurveNid(key)) {
+	case NID_X9_62_prime256v1:
+		return "ES256"sv;
+
+	case NID_secp384r1:
+		return "ES384"sv;
+
+	case NID_secp521r1:
+		return "ES512"sv;
+
+	default:
 		throw std::invalid_argument{"Unsupported EC curve"};
+	}
+}
+
+static AllocatedString
+SignEc(EVP_PKEY &key, std::string_view header_b64,
+       std::string_view payload_b64)
+{
+	switch (GetEcCurveNid(key)) {
+	case NID_X9_62_prime256v1:
+		return JWT::SignES256(key, header_b64, payload_b64);
+
+	case NID_secp384r1:
+		return JWT::SignES384(key, header_b64, payload_b64);
+
+	case NID_secp521r1:
+		return JWT::SignES512(key, header_b64, payload_b64);
+
+	default:
+		throw std::invalid_argument{"Unsupported EC curve"};
+	}
 }
 
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
@@ -105,8 +135,7 @@ GetAlg(const EVP_PKEY &key)
 		return "RS256"sv;
 
 	case EVP_PKEY_EC:
-		CheckES256Key(key);
-		return "ES256"sv;
+		return GetEcAlg(key);
 
 	default:
 		break;
@@ -129,8 +158,7 @@ Sign(EVP_PKEY &key, std::string_view header_b64,
 		return JWT::SignRS256(key, header_b64, payload_b64);
 
 	case EVP_PKEY_EC:
-		CheckES256Key(key);
-		return JWT::SignES256(key, header_b64, payload_b64);
+		return SignEc(key, header_b64, payload_b64);
 
 	default:
 		break;

@@ -14,9 +14,9 @@ namespace JWS {
 
 /**
  * Returns the "alg" (Algorithm) Header Parameter Values for JWS for
- * the specified key.  For RSA and EC keys, the digest algorithm is
- * assumed to be SHA2-256, and EC keys must be on the P-256 curve.
- * ML-DSA keys (RFC 9964) are supported with OpenSSL 3.5 or later.
+ * the specified key.  For RSA keys, the digest algorithm is assumed
+ * to be SHA2-256.  EC keys must be on P-256, P-384 or P-521.  ML-DSA
+ * keys (RFC 9964) are supported with OpenSSL 3.5 or later.
  *
  * Throws on error.
  *

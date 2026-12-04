@@ -85,7 +85,7 @@ TEST(JWTOsslJWS, ES256)
 
 TEST(JWTOsslJWS, UnsupportedCurve)
 {
-	for (int nid : {NID_secp384r1, NID_secp521r1, NID_secp256k1}) {
+	for (int nid : {NID_secp256k1, NID_brainpoolP256r1}) {
 		const auto key = GenerateEcKey(nid);
 		EXPECT_THROW(JWS::GetAlg(*key), std::invalid_argument);
 		EXPECT_THROW(JWS::Sign(*key, header_b64, payload_b64),
