@@ -16,43 +16,52 @@
 #include <openssl/evp.h>
 #include <openssl/ec.h>
 
+#include <cassert>
 #include <stdexcept>
 
 using std::string_view_literals::operator""sv;
 
 namespace JWT {
 
-std::array<std::byte, 64>
-EncodeES256Signature(const ECDSA_SIG &esig)
+void
+EncodeECDSASignature(const ECDSA_SIG &esig, std::span<std::byte> dest)
 {
-	constexpr std::size_t es256_component_size = 32;
+	assert(dest.size() % 2 == 0);
+
+	const std::size_t component_size = dest.size() / 2;
 
 	const BIGNUM *r, *s;
 	ECDSA_SIG_get0(&esig, &r, &s);
 
-	if (BN_num_bytes(r) > (int)es256_component_size ||
-	    BN_num_bytes(s) > (int)es256_component_size)
-		throw std::invalid_argument{"ES256 signature component too large"};
+	if (BN_num_bytes(r) > (int)component_size ||
+	    BN_num_bytes(s) > (int)component_size)
+		throw std::invalid_argument{"ECDSA signature component too large"};
 
-	std::array<std::byte, es256_component_size * 2> sig;
-
-	if (BN_bn2binpad(*r, std::span{sig}.first<es256_component_size>()) != (int)es256_component_size ||
-	    BN_bn2binpad(*s, std::span{sig}.subspan<es256_component_size, es256_component_size>()) != (int)es256_component_size)
+	if (BN_bn2binpad(*r, dest.first(component_size)) != (int)component_size ||
+	    BN_bn2binpad(*s, dest.subspan(component_size)) != (int)component_size)
 		throw SslError{"BN_bn2binpad() failed"};
+}
 
+std::array<std::byte, 64>
+EncodeES256Signature(const ECDSA_SIG &esig)
+{
+	std::array<std::byte, 64> sig;
+	EncodeECDSASignature(esig, sig);
 	return sig;
 }
 
 /**
- * Create a JWT-ES256 signature.
+ * Create a JOSE ECDSA signature.
  *
  * Throws on (OpenSSL/libcrypto) error.
  *
- * @param digest the SHA-256 digest of the signing input
+ * @param digest the digest of the signing input
+ * @param component_size the size of R and S in bytes
  * @return UrlSafeBase64 of the JOSE signature
  */
 static AllocatedString
-SignES256(EVP_PKEY &key, const SHA256DigestView digest)
+SignECDSA(EVP_PKEY &key, const EVP_MD &md,
+	  std::span<const std::byte> digest, std::size_t component_size)
 {
 	UniqueEVP_PKEY_CTX ctx(EVP_PKEY_CTX_new(&key, nullptr));
 	if (!ctx)
@@ -61,7 +70,7 @@ SignES256(EVP_PKEY &key, const SHA256DigestView digest)
 	if (EVP_PKEY_sign_init(ctx.get()) <= 0)
 		throw SslError("EVP_PKEY_sign_init() failed");
 
-	if (EVP_PKEY_CTX_set_signature_md(ctx.get(), EVP_sha256()) <= 0)
+	if (EVP_PKEY_CTX_set_signature_md(ctx.get(), &md) <= 0)
 		throw SslError("EVP_PKEY_CTX_set_signature_md() failed");
 
 	const auto ossl_sig = EVP_PKEY_sign(*ctx, digest);
@@ -72,7 +81,13 @@ SignES256(EVP_PKEY &key, const SHA256DigestView digest)
 	if (esig == nullptr)
 		throw SslError{"d2i_ECDSA_SIG() failed"};
 
-	return UrlSafeBase64(EncodeES256Signature(*esig));
+	/* large enough for P-521 */
+	std::array<std::byte, 66 * 2> buffer;
+	assert(component_size * 2 <= buffer.size());
+
+	const auto sig = std::span{buffer}.first(component_size * 2);
+	EncodeECDSASignature(*esig, sig);
+	return UrlSafeBase64(sig);
 }
 
 AllocatedString
@@ -84,7 +99,7 @@ SignES256(EVP_PKEY &key, std::string_view protected_header_b64,
 	sha256.Update(AsBytes("."sv));
 	sha256.Update(AsBytes(payload_b64));
 
-	return SignES256(key, sha256.Final());
+	return SignECDSA(key, *EVP_sha256(), sha256.Final(), 32);
 }
 
 } // namespace JWT

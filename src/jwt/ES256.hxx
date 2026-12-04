@@ -8,12 +8,23 @@
 
 #include <array>
 #include <cstddef>
+#include <span>
 #include <string_view>
 
 typedef struct ECDSA_SIG_st ECDSA_SIG;
 class AllocatedString;
 
 namespace JWT {
+
+/**
+ * Convert an ECDSA signature to the fixed-width JOSE format.
+ *
+ * Throws on error.
+ *
+ * @param dest the destination buffer; R and S get one half each
+ */
+void
+EncodeECDSASignature(const ECDSA_SIG &esig, std::span<std::byte> dest);
 
 /**
  * Convert an ECDSA signature to the fixed-width JOSE ES256 format.
