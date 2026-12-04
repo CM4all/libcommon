@@ -768,18 +768,10 @@ enum class TranslationCommand : uint16_t {
 	 */
 	CGROUP_SET = 178,
 
-	/**
-	 * A http:// URL for this session in an external session manager.
-	 * GET refreshes the session
-	 * (#EXTERNAL_SESSION_KEEPALIVE), DELETE discards it
-	 * (#DISCARD_SESSION).
-	 */
+	/** deprecated */
 	EXTERNAL_SESSION_MANAGER = 179,
 
-	/**
-	 * 16 bit integer specifying the number of seconds between to
-	 * refresh (GET) calls on #EXTERNAL_SESSION_MANAGER.
-	 */
+	/** deprecated */
 	EXTERNAL_SESSION_KEEPALIVE = 180,
 
 	/**

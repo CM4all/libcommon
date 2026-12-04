@@ -228,9 +228,6 @@ TranslateResponse::Clear() noexcept
 	language = nullptr;
 	realm = nullptr;
 
-	external_session_manager = nullptr;
-	external_session_keepalive = std::chrono::seconds::zero();
-
 	www_authenticate = nullptr;
 	authentication_info = nullptr;
 
@@ -502,11 +499,6 @@ TranslateResponse::CopyFrom(AllocatorPtr alloc, const TranslateResponse &src) no
 	language = nullptr;
 	realm = alloc.CheckDup(src.realm);
 
-	external_session_manager = src.external_session_manager != nullptr
-		? alloc.New<HttpAddress>(alloc, *src.external_session_manager)
-		: nullptr;
-	external_session_keepalive = src.external_session_keepalive;
-
 	www_authenticate = alloc.CheckDup(src.www_authenticate);
 	authentication_info = alloc.CheckDup(src.authentication_info);
 	cookie_domain = alloc.CheckDup(src.cookie_domain);
@@ -742,8 +734,6 @@ TranslateResponse::IsExpandable() const noexcept
 		 !expand_request_headers.IsEmpty() ||
 		 !expand_response_headers.IsEmpty() ||
 		 address.IsExpandable() ||
-		 (external_session_manager != nullptr &&
-		  external_session_manager->IsExpandable()) ||
 		 IsAnyExpandable(views));
 }
 
@@ -824,9 +814,6 @@ TranslateResponse::Expand(AllocatorPtr alloc, const MatchData &match_data)
 	}
 
 	address.Expand(alloc, match_data);
-
-	if (external_session_manager != nullptr)
-		external_session_manager->Expand(alloc, match_data);
 
 	::Expand(alloc, views, match_data);
 }

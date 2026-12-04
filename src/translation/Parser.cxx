@@ -3432,42 +3432,9 @@ TranslateParser::HandleRegularPacket(TranslationCommand command,
 #endif
 
 	case TranslationCommand::EXTERNAL_SESSION_MANAGER:
-#if TRANSLATION_ENABLE_SESSION
-		if (!IsValidNonEmptyString(string_payload))
-			throw MalformedPacket{};
-
-		if (response.external_session_manager != nullptr)
-			throw DuplicatePacket{};
-
-		response.external_session_manager = http_address =
-			http_address_parse(alloc, string_payload.data());
-
-		FinishAddressList();
-		address_list = &http_address->addresses;
-		default_port = http_address->GetDefaultPort();
+	case TranslationCommand::EXTERNAL_SESSION_KEEPALIVE:
+		/* deprecated */
 		return;
-#else
-		break;
-#endif
-
-	case TranslationCommand::EXTERNAL_SESSION_KEEPALIVE: {
-#if TRANSLATION_ENABLE_SESSION
-		const uint16_t *value = (const uint16_t *)(const void *)payload.data();
-		if (payload.size() != sizeof(*value) || *value == 0)
-			throw MalformedPacket{};
-
-		if (response.external_session_manager == nullptr)
-			throw MisplacedPacket{};
-
-		if (response.external_session_keepalive != std::chrono::seconds::zero())
-			throw DuplicatePacket{};
-
-		response.external_session_keepalive = std::chrono::seconds(*value);
-		return;
-#else
-		break;
-#endif
-	}
 
 	case TranslationCommand::BIND_MOUNT_EXEC:
 #if TRANSLATION_ENABLE_SPAWN

@@ -236,8 +236,6 @@ struct TranslateResponse {
 
 	const char *realm;
 
-	HttpAddress *external_session_manager;
-
 	/**
 	 * The value of the "WWW-Authenticate" HTTP response header.
 	 */
@@ -341,7 +339,6 @@ struct TranslateResponse {
 
 #if TRANSLATION_ENABLE_SESSION
 	std::chrono::duration<uint32_t> user_max_age;
-	std::chrono::duration<uint16_t> external_session_keepalive;
 #endif
 
 #if TRANSLATION_ENABLE_HTTP
