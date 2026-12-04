@@ -5,6 +5,7 @@ test(
     'TestCRC32.cxx',
     'TestException.cxx',
     'TestHexParse.cxx',
+    'TestIntOverflow.cxx',
     'TestIntrusiveForwardList.cxx',
     'TestIntrusiveHashSet.cxx',
     'TestIntrusiveHashArrayTrie.cxx',
