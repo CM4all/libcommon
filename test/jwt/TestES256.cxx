@@ -77,3 +77,26 @@ TEST(JWTES256, RejectOversizedComponent)
 	const auto esig = MakeSignature(r, s);
 	EXPECT_THROW((void)JWT::EncodeES256Signature(*esig), std::invalid_argument);
 }
+
+TEST(JWTES256, EncodeP521)
+{
+	std::array<std::byte, 65> r;
+	std::array<std::byte, 66> s;
+
+	for (std::size_t i = 0; i < r.size(); ++i)
+		r[i] = std::byte{static_cast<unsigned char>(i + 1)};
+	for (std::size_t i = 0; i < s.size(); ++i)
+		s[i] = std::byte{static_cast<unsigned char>(i + 1)};
+
+	const auto esig = MakeSignature(r, s);
+	std::array<std::byte, 132> raw;
+	JWT::EncodeECDSASignature(*esig, raw);
+
+	EXPECT_EQ(raw[0], std::byte{0});
+	EXPECT_TRUE(std::equal(r.begin(), r.end(), raw.data() + 1));
+	EXPECT_TRUE(std::equal(s.begin(), s.end(), raw.data() + 66));
+
+	std::array<std::byte, 128> too_small;
+	EXPECT_THROW(JWT::EncodeECDSASignature(*esig, too_small),
+		     std::invalid_argument);
+}

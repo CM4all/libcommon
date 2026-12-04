@@ -45,13 +45,14 @@ Verify(EVP_PKEY &key, const EVP_MD *md, std::span<const std::byte> sig)
 }
 
 /**
- * Convert a JOSE ES256 signature to DER.
+ * Convert a JOSE ECDSA signature to DER.
  */
 static std::vector<unsigned char>
-ES256ToDer(std::span<const std::byte> sig)
+EcdsaToDer(std::span<const std::byte> sig)
 {
-	const auto esig = NewUniqueECDSA_SIG(BN_bin2bn<false>(sig.first(32)),
-					     BN_bin2bn<false>(sig.subspan(32)));
+	const std::size_t half = sig.size() / 2;
+	const auto esig = NewUniqueECDSA_SIG(BN_bin2bn<false>(sig.first(half)),
+					     BN_bin2bn<false>(sig.subspan(half)));
 
 	std::vector<unsigned char> der(i2d_ECDSA_SIG(esig.get(), nullptr));
 	unsigned char *p = der.data();
@@ -70,17 +71,37 @@ TEST(JWTOsslJWS, RS256)
 	EXPECT_TRUE(Verify(*key, EVP_sha256(), sig));
 }
 
+static void
+TestEcdsa(int curve_nid, std::string_view alg, const EVP_MD *md,
+	  std::size_t sig_size)
+{
+	const auto key = GenerateEcKey(curve_nid);
+	EXPECT_EQ(JWS::GetAlg(*key), alg);
+
+	/* repeat to cover R/S with leading zero bytes */
+	for (unsigned i = 0; i < 16; ++i) {
+		const auto sig_b64 = JWS::Sign(*key, header_b64, payload_b64);
+		const auto sig = DecodeUrlSafeBase64(sig_b64);
+		ASSERT_EQ(sig.size(), sig_size);
+
+		const auto der = EcdsaToDer(sig);
+		EXPECT_TRUE(Verify(*key, md, std::as_bytes(std::span{der})));
+	}
+}
+
 TEST(JWTOsslJWS, ES256)
 {
-	const auto key = GenerateEcKey(NID_X9_62_prime256v1);
-	EXPECT_EQ(JWS::GetAlg(*key), "ES256"sv);
+	TestEcdsa(NID_X9_62_prime256v1, "ES256"sv, EVP_sha256(), 64);
+}
 
-	const auto sig_b64 = JWS::Sign(*key, header_b64, payload_b64);
-	const auto sig = DecodeUrlSafeBase64(sig_b64);
-	ASSERT_EQ(sig.size(), 64u);
+TEST(JWTOsslJWS, ES384)
+{
+	TestEcdsa(NID_secp384r1, "ES384"sv, EVP_sha384(), 96);
+}
 
-	const auto der = ES256ToDer(sig);
-	EXPECT_TRUE(Verify(*key, EVP_sha256(), std::as_bytes(std::span{der})));
+TEST(JWTOsslJWS, ES512)
+{
+	TestEcdsa(NID_secp521r1, "ES512"sv, EVP_sha512(), 132);
 }
 
 TEST(JWTOsslJWS, UnsupportedCurve)
