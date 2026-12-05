@@ -10,6 +10,7 @@ test(
     'TestSHA1.cxx',
     'TestSHA3.cxx',
     'TestDummyCert.cxx',
+    'TestName.cxx',
     include_directories: inc,
     dependencies: [gtest, ssl_dep],
   ),
