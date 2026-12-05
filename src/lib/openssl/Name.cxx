@@ -4,8 +4,11 @@
 
 #include "Name.hxx"
 #include "MemBio.hxx"
+#include "util/ScopeExit.hxx"
 
 #include <openssl/x509.h>
+
+#include <cassert>
 
 AllocatedString
 ToString(const X509_NAME *name)
@@ -25,13 +28,26 @@ ToString(const X509_NAME *name)
 AllocatedString
 NidToString(const X509_NAME &name, int nid) noexcept
 {
-	char buffer[1024];
-	int len = X509_NAME_get_text_by_NID(&name, nid, buffer, sizeof(buffer));
-	if (len < 0)
+	const int i = X509_NAME_get_index_by_NID(&name, nid, -1);
+	if (i < 0)
 		return nullptr;
 
-	const std::string_view src(buffer, len);
-	return AllocatedString(src);
+	const X509_NAME_ENTRY *entry = X509_NAME_get_entry(&name, i);
+	assert(entry != nullptr);
+
+	unsigned char *utf8;
+	const int length = ASN1_STRING_to_UTF8(&utf8, X509_NAME_ENTRY_get_data(entry));
+	if (length < 0)
+		return nullptr;
+
+	AtScopeExit(utf8) { OPENSSL_free(utf8); };
+
+	const std::string_view value{reinterpret_cast<const char *>(utf8),
+				     static_cast<std::size_t>(length)};
+	if (value.find('\0') != value.npos)
+		return nullptr;
+
+	return AllocatedString{value};
 }
 
 static AllocatedString
