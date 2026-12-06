@@ -141,6 +141,8 @@ BuildSyscallFilter(Seccomp::Filter &sf)
 
 	AddInverted(sf, SCMP_ACT_ERRNO(EAFNOSUPPORT), SCMP_SYS(socket),
 		    Seccomp::Arg(0), allowed_socket_domains);
+	AddInverted(sf, SCMP_ACT_ERRNO(EAFNOSUPPORT), SCMP_SYS(socketpair),
+		    Seccomp::Arg(0), allowed_socket_domains);
 }
 
 static void
