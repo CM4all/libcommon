@@ -127,7 +127,8 @@ SimpleClient::AbortError(std::exception_ptr error) noexcept
 {
 	if (state != State::IDLE) {
 		state = State::IDLE;
-		response_handler->OnWasError(error);
+		if (!response_handler->OnWasError(error))
+			return;
 	}
 
 	Close();
@@ -205,8 +206,7 @@ SimpleClient::OnWasControlPacket(enum was_command cmd,
 		}
 
 		state = State::IDLE;
-		response_handler->OnWasResponse(std::move(response));
-		break;
+		return response_handler->OnWasResponse(std::move(response));
 
 	case WAS_COMMAND_DATA:
 		if (state != State::HEADERS) {
@@ -260,15 +260,14 @@ SimpleClient::OnWasControlPacket(enum was_command cmd,
 			return false;
 		}
 
-		if (stopping)
+		if (stopping) {
 			/* this was the expected reply to our STOP */
 			stopping = false;
-		else {
-			state = State::IDLE;
-			response_handler->OnWasError(std::make_exception_ptr(std::runtime_error{"Premature end of response body"}));
+			return true;
 		}
 
-		return true;
+		state = State::IDLE;
+		return response_handler->OnWasError(std::make_exception_ptr(std::runtime_error{"Premature end of response body"}));
 
 	case WAS_COMMAND_METRIC:
 		break;
@@ -284,7 +283,7 @@ SimpleClient::OnWasControlDrained() noexcept
 		if (auto body = input.CheckComplete()) {
 			response.body = std::make_unique<SimpleOutput>(std::move(body));
 			state = State::IDLE;
-			response_handler->OnWasResponse(std::move(response));
+			return response_handler->OnWasResponse(std::move(response));
 		}
 	}
 
