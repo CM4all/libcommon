@@ -187,6 +187,13 @@ private:
 public:
 	std::exception_ptr error;
 
+	unsigned n_errors = 0;
+
+	/**
+	 * Delete the client in OnWasError()?
+	 */
+	bool delete_on_error = true;
+
 	explicit TestClient(WasSocket &&socket) noexcept
 		:break_timer(event_loop, BIND_THIS_METHOD(OnBreakTimer)),
 		 client(new Was::SimpleClient(event_loop, std::move(socket),
@@ -202,6 +209,10 @@ public:
 
 	Was::SimpleClient &Get() noexcept {
 		return *client;
+	}
+
+	void Destroy() noexcept {
+		delete std::exchange(client, nullptr);
 	}
 
 	/**
@@ -220,8 +231,11 @@ private:
 
 	/* virtual methods from Was::SimpleClientHandler */
 	void OnWasError(std::exception_ptr _error) noexcept override {
+		++n_errors;
 		error = std::move(_error);
-		delete std::exchange(client, nullptr);
+
+		if (delete_on_error)
+			Destroy();
 	}
 };
 
@@ -703,4 +717,214 @@ TEST(WasSimpleClient, NoReuseWhileStopping)
 
 	EXPECT_EQ(rh2.n_errors, 0u);
 	EXPECT_EQ(rh2.n_responses, 1u);
+}
+
+namespace {
+
+/**
+ * What a #CallbackResponseHandler does from inside its callbacks.
+ */
+enum class Action {
+	DESTROY,
+	CLOSE,
+
+	/**
+	 * Send another request which fails (because it is too
+	 * large).
+	 */
+	FAILING_REQUEST,
+};
+
+class CallbackResponseHandler final : public Was::SimpleResponseHandler {
+	TestClient &client;
+	const Action action;
+
+public:
+	unsigned n_calls = 0;
+
+	RecordingResponseHandler nested;
+	CancellablePointer nested_cancel_ptr;
+	bool nested_result = true;
+
+	CallbackResponseHandler(TestClient &_client, Action _action) noexcept
+		:client(_client), action(_action) {}
+
+	/* virtual methods from Was::SimpleResponseHandler */
+	bool OnWasResponse(Was::SimpleResponse &&) noexcept override {
+		return Act();
+	}
+
+	bool OnWasError(std::exception_ptr) noexcept override {
+		return Act();
+	}
+
+private:
+	bool Act() noexcept {
+		++n_calls;
+
+		switch (action) {
+		case Action::DESTROY:
+			client.Destroy();
+			return false;
+
+		case Action::CLOSE:
+			client.Get().Close();
+			return false;
+
+		case Action::FAILING_REQUEST:
+			/* a failed SendRequest() has closed the client */
+			nested_result = client.Get().SendRequest(Was::SimpleRequest{
+					.uri = std::string(1024 * 1024, 'x'),
+				}, nested, nested_cancel_ptr);
+			return nested_result;
+		}
+
+		std::unreachable();
+	}
+};
+
+/**
+ * The peer's part of a response; the client completes the response
+ * (or fails it) while it is still processing control packets.
+ */
+enum class Path {
+	NO_DATA,
+
+	/**
+	 * The body has already been received when LENGTH arrives.
+	 */
+	LENGTH_AFTER_BODY,
+
+	PREMATURE,
+
+	/**
+	 * The response body is completed by a pipe event.
+	 */
+	PIPE,
+
+	/**
+	 * A protocol error aborts the request.
+	 */
+	PROTOCOL_ERROR,
+};
+
+} // anonymous namespace
+
+static void
+TestCallback(Path path, Action action)
+{
+	[[maybe_unused]] const ScopeInitDefaultFifoBuffer init;
+
+	Fixture f;
+	f.client.delete_on_error = action != Action::CLOSE;
+
+	CallbackResponseHandler rh{f.client, action};
+	CancellablePointer cancel_ptr;
+	ASSERT_TRUE(f.client.Get().SendRequest(Was::SimpleRequest{
+				.uri = "/foo",
+			}, rh, cancel_ptr));
+	f.client.Run();
+
+	switch (path) {
+	case Path::NO_DATA:
+		f.peer.QueueStatus(HttpStatus::OK);
+		f.peer.Queue(WAS_COMMAND_NO_DATA);
+		break;
+
+	case Path::LENGTH_AFTER_BODY:
+		f.peer.WriteBody("hello");
+		f.peer.QueueStatus(HttpStatus::OK);
+		f.peer.Queue(WAS_COMMAND_DATA);
+		f.peer.Flush();
+		f.client.Run();
+		ASSERT_EQ(rh.n_calls, 0u);
+
+		f.peer.QueueU64(WAS_COMMAND_LENGTH, 5);
+		break;
+
+	case Path::PREMATURE:
+		f.peer.QueueStatus(HttpStatus::OK);
+		f.peer.Queue(WAS_COMMAND_DATA);
+		f.peer.QueueU64(WAS_COMMAND_PREMATURE, 0);
+		break;
+
+	case Path::PIPE:
+		f.peer.QueueStatus(HttpStatus::OK);
+		f.peer.Queue(WAS_COMMAND_DATA);
+		f.peer.QueueU64(WAS_COMMAND_LENGTH, 5);
+		f.peer.Flush();
+		f.client.Run();
+		ASSERT_EQ(rh.n_calls, 0u);
+
+		f.peer.WriteBody("hello");
+		break;
+
+	case Path::PROTOCOL_ERROR:
+		f.peer.Queue(WAS_COMMAND_REQUEST);
+		break;
+	}
+
+	/* more packets in the same batch, which must not be
+	   processed after the callback */
+	f.peer.Queue(WAS_COMMAND_NOP);
+	f.peer.Queue(WAS_COMMAND_NOP);
+	f.peer.Flush();
+	f.client.Run();
+
+	EXPECT_EQ(rh.n_calls, 1u);
+
+	switch (action) {
+	case Action::DESTROY:
+		EXPECT_FALSE(f.client.IsAlive());
+		EXPECT_EQ(f.client.n_errors, 0u);
+		break;
+
+	case Action::CLOSE:
+		EXPECT_TRUE(f.client.IsAlive());
+		EXPECT_EQ(f.client.n_errors, 0u);
+		break;
+
+	case Action::FAILING_REQUEST:
+		EXPECT_FALSE(rh.nested_result);
+		EXPECT_EQ(rh.nested.n_responses, 0u);
+		EXPECT_EQ(rh.nested.n_errors, 1u);
+		EXPECT_FALSE(f.client.IsAlive());
+		EXPECT_EQ(f.client.n_errors, 1u);
+		break;
+	}
+}
+
+static void
+TestCallback(Path path)
+{
+	for (const auto action : {Action::DESTROY, Action::CLOSE,
+				  Action::FAILING_REQUEST}) {
+		SCOPED_TRACE(static_cast<int>(action));
+		TestCallback(path, action);
+	}
+}
+
+TEST(WasSimpleClient, CallbackNoData)
+{
+	TestCallback(Path::NO_DATA);
+}
+
+TEST(WasSimpleClient, CallbackLengthAfterBody)
+{
+	TestCallback(Path::LENGTH_AFTER_BODY);
+}
+
+TEST(WasSimpleClient, CallbackPremature)
+{
+	TestCallback(Path::PREMATURE);
+}
+
+TEST(WasSimpleClient, CallbackPipe)
+{
+	TestCallback(Path::PIPE);
+}
+
+TEST(WasSimpleClient, CallbackProtocolError)
+{
+	TestCallback(Path::PROTOCOL_ERROR);
 }
