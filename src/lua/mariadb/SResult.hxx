@@ -12,7 +12,11 @@ namespace Lua::MariaDB {
 void
 InitSResult(lua_State *L);
 
+/**
+ * @param connection_idx the stack index of the connection object;
+ * the new object holds a reference to it
+ */
 int
-NewSResult(lua_State *L, MysqlStatement &&stmt);
+NewSResult(lua_State *L, int connection_idx, MysqlStatement &&stmt);
 
 } // namespace Lua::MariaDB

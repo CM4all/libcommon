@@ -117,14 +117,23 @@ InitSResult(lua_State *L)
 }
 
 int
-NewSResult(lua_State *L, MysqlStatement &&stmt)
+NewSResult(lua_State *L, int connection_idx, MysqlStatement &&stmt)
 {
 	try {
 		LuaSResult::New(L, std::move(stmt));
-		return 1;
 	} catch (...) {
 		RaiseCurrent(L);
 	}
+
+	/* store a refernce to the connection object inside this
+	   object's fenv because this object must not outlive the
+	   connection */
+	lua_newtable(L);
+	lua_pushvalue(L, connection_idx);
+	lua_setfield(L, -2, "connection");
+	lua_setfenv(L, -2);
+
+	return 1;
 }
 
 } // namespace Lua::MariaDB

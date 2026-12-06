@@ -135,7 +135,7 @@ Execute(lua_State *L, MysqlConnection &c, std::string_view sql)
 }
 
 static int
-Execute(lua_State *L, MysqlConnection &c, std::string_view sql, int params_idx)
+Execute(lua_State *L, int connection_idx, MysqlConnection &c, std::string_view sql, int params_idx)
 {
 	auto stmt = c.Prepare(sql);
 
@@ -158,7 +158,7 @@ Execute(lua_State *L, MysqlConnection &c, std::string_view sql, int params_idx)
 	if (stmt.GetFieldCount() == 0)
 		return 0;
 
-	return NewSResult(L, std::move(stmt));
+	return NewSResult(L, connection_idx, std::move(stmt));
 }
 
 static int
@@ -180,7 +180,7 @@ Execute(lua_State *L)
 			return luaL_error(L, "Too many parameters");
 
 		try {
-			return Execute(L, c, sql, 3);
+			return Execute(L, 1, c, sql, 3);
 		} catch (...) {
 			RaiseCurrent(L);
 		}
