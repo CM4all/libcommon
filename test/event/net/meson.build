@@ -3,6 +3,7 @@ test(
   executable(
     'TestEventNet',
     'TestBufferedSocket.cxx',
+    'TestPingClient.cxx',
     include_directories: inc,
     dependencies: [
       gtest,
