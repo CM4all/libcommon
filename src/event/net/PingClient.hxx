@@ -5,10 +5,9 @@
 #pragma once
 
 #include "event/SocketEvent.hxx"
+#include "net/IPv4Address.hxx"
 
 #include <exception>
-
-class IPv4Address;
 
 class PingClientHandler {
 public:
@@ -24,6 +23,12 @@ class PingClient final {
 	SocketEvent event;
 
 	PingClientHandler &handler;
+
+	/**
+	 * The address passed to Start(); replies from other hosts
+	 * are ignored.
+	 */
+	IPv4Address peer_address;
 
 	uint16_t ident;
 	uint16_t sequence = 0;

@@ -50,6 +50,14 @@ parse_reply(const struct icmphdr &header, const std::byte *payload,
 	       InetChecksum{}.UpdateT(header).Update({payload, nbytes - sizeof(header)}).Finish() == 0;
 }
 
+[[gnu::pure]]
+static bool
+IsSameHost(SocketAddress a, const IPv4Address &b) noexcept
+{
+	return a.GetFamily() == AF_INET &&
+		IPv4Address::Cast(a).GetNumericAddressBE() == b.GetNumericAddressBE();
+}
+
 inline void
 PingClient::Read() noexcept
 {
@@ -58,11 +66,15 @@ PingClient::Read() noexcept
 
 	std::array iov{MakeIovecT(header), MakeIovec(payload)};
 
-	auto msg = MakeMsgHdr(iov);
+	StaticSocketAddress source;
+	auto msg = MakeMsgHdr(source, iov, {});
 
 	int cc = event.GetSocket().Receive(msg, MSG_DONTWAIT);
 	if (cc >= 0) {
-		if (parse_reply(header, payload, cc, ident, sequence)) {
+		source.SetSize(msg.msg_namelen);
+
+		if (IsSameHost(source, peer_address) &&
+		    parse_reply(header, payload, cc, ident, sequence)) {
 			event.Cancel();
 			handler.PingResponse();
 		}
@@ -165,6 +177,7 @@ PingClient::Start(const IPv4Address &address) noexcept
 			ident = MakeIdent(event.GetSocket());
 		}
 
+		peer_address = address;
 		SendPing(event.GetSocket(), address, ident, ++sequence);
 	} catch (...) {
 		event.Close();
