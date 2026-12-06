@@ -97,5 +97,6 @@ try {
 void
 NetstringClient::OnTimeout() noexcept
 {
+	event.Cancel();
 	handler.OnNetstringError(std::make_exception_ptr(TimeoutError{"Connect timeout"}));
 }
