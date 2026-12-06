@@ -18,7 +18,7 @@
 #include <unistd.h>
 
 #ifdef __x86_64__
-#include <linux/net.h> // for SYS_SETSOCKOPT
+#include <linux/net.h> // for SYS_SETSOCKOPT, SYS_SOCKETPAIR
 #include <sys/mman.h>
 #endif
 
@@ -149,5 +149,102 @@ CheckForbidMulticast()
 TEST(SyscallFilter, ForbidMulticast)
 {
 	EXPECT_EXIT(_exit(CheckForbidMulticast()),
+		    testing::ExitedWithCode(0), "");
+}
+
+/**
+ * @return 0 on success, an errno value on error
+ */
+static int
+SocketPair(int domain) noexcept
+{
+	int sv[2];
+	if (socketpair(domain, SOCK_DGRAM, 0, sv) < 0)
+		return errno;
+
+	close(sv[0]);
+	close(sv[1]);
+	return 0;
+}
+
+#ifdef __x86_64__
+
+/**
+ * Like SocketPair(), but call socketpair() via the i386 socketcall()
+ * multiplexer.
+ */
+static int
+SocketPairSocketcall(int domain) noexcept
+{
+	/* the i386 ABI needs 32 bit pointers */
+	void *const p = mmap(nullptr, 4096, PROT_READ|PROT_WRITE,
+			     MAP_PRIVATE|MAP_ANONYMOUS|MAP_32BIT, -1, 0);
+	assert(p != MAP_FAILED);
+
+	auto *const args = static_cast<uint32_t *>(p);
+	auto *const sv = reinterpret_cast<int *>(args + 8);
+
+	args[0] = domain;
+	args[1] = SOCK_DGRAM;
+	args[2] = 0;
+	args[3] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(sv));
+
+	int result;
+	asm volatile("int $0x80"
+		     : "=a"(result)
+		     : "a"(102 /* __NR_socketcall on i386 */),
+		       "b"(SYS_SOCKETPAIR),
+		       "c"(static_cast<uint32_t>(reinterpret_cast<uintptr_t>(args)))
+		     : "r8", "r9", "r10", "r11", "memory");
+
+	if (result == 0) {
+		close(sv[0]);
+		close(sv[1]);
+	}
+
+	munmap(p, 4096);
+	return -result;
+}
+
+#endif
+
+/**
+ * Runs in a child process.
+ *
+ * @return the exit status
+ */
+static int
+CheckSocketDomains()
+{
+	/* without the filter, the kernel rejects this differently */
+	if (SocketPair(AF_NETLINK) == EAFNOSUPPORT)
+		return 1;
+
+	Seccomp::Filter sf{SCMP_ACT_ALLOW};
+	sf.AddSecondaryArchs();
+	BuildSyscallFilter(sf);
+	sf.Load();
+
+	if (const int fd = socket(AF_NETLINK, SOCK_DGRAM, 0); fd >= 0 ||
+	    errno != EAFNOSUPPORT)
+		return 2;
+
+	if (SocketPair(AF_NETLINK) != EAFNOSUPPORT)
+		return 3;
+
+	if (SocketPair(AF_LOCAL) != 0)
+		return 4;
+
+#ifdef __x86_64__
+	if (SocketPairSocketcall(AF_NETLINK) != EAFNOSUPPORT)
+		return 5;
+#endif
+
+	return 0;
+}
+
+TEST(SyscallFilter, SocketDomains)
+{
+	EXPECT_EXIT(_exit(CheckSocketDomains()),
 		    testing::ExitedWithCode(0), "");
 }
