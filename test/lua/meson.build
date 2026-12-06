@@ -23,6 +23,25 @@ if lua_json_dep.found()
   test_lua_sources += 'TestLuaJson.cxx'
 endif
 
+if is_variable('lua_mariadb_dep') and mariadb_dep.found()
+  test(
+    'TestLuaMariaDB',
+    executable(
+      'TestLuaMariaDB',
+      'TestLuaMariaDB.cxx',
+      include_directories: inc,
+      dependencies: [
+        gtest,
+        lua_dep,
+        lua_mariadb_dep,
+        mariadb_dep,
+        net_dep,
+        util_dep,
+      ],
+    ),
+  )
+endif
+
 test(
   'TestLua',
   executable(
