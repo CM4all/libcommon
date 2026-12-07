@@ -131,7 +131,7 @@ MakeIdent(SocketDescriptor fd)
 }
 
 static void
-SendPing(SocketDescriptor fd, SocketAddress address,
+SendPing(SocketDescriptor fd, const IPv4Address &address,
 	 uint16_t ident, uint16_t sequence)
 {
 	static constexpr std::byte payload[8]{};
@@ -156,7 +156,7 @@ SendPing(SocketDescriptor fd, SocketAddress address,
 }
 
 void
-PingClient::Start(SocketAddress address) noexcept
+PingClient::Start(const IPv4Address &address) noexcept
 {
 	try {
 		if (!CanReuseSocket()) {

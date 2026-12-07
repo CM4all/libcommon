@@ -8,6 +8,8 @@
 
 #include <exception>
 
+class IPv4Address;
+
 class PingClientHandler {
 public:
 	virtual void PingResponse() noexcept = 0;
@@ -48,7 +50,7 @@ public:
 		return event.GetScheduledFlags() != 0;
 	}
 
-	void Start(SocketAddress address) noexcept;
+	void Start(const IPv4Address &address) noexcept;
 
 	void Cancel() noexcept {
 		event.Cancel();

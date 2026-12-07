@@ -6,10 +6,13 @@
 #include "event/ShutdownListener.hxx"
 #include "event/net/PingClient.hxx"
 #include "net/AllocatedSocketAddress.hxx"
+#include "net/IPv4Address.hxx"
 #include "net/Parser.hxx"
 #include "util/PrintException.hxx"
 
 #include <fmt/core.h>
+
+#include <stdexcept>
 
 #include <stdlib.h>
 
@@ -29,7 +32,7 @@ public:
 		shutdown_listener.Enable();
 	}
 
-	void Start(SocketAddress address) noexcept {
+	void Start(const IPv4Address &address) noexcept {
 		client.Start(address);
 	}
 
@@ -64,9 +67,11 @@ try {
 	}
 
 	const auto address = ParseSocketAddress(argv[1], 0, false);
+	if (address.GetFamily() != AF_INET)
+		throw std::runtime_error{"Not an IPv4 address"};
 
 	Instance instance;
-	instance.Start(address);
+	instance.Start(IPv4Address::Cast(address));
 	instance.Run();
 
 	return success ? EXIT_SUCCESS : EXIT_FAILURE;
