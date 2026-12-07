@@ -8,6 +8,10 @@ project('CM4all libcommon', 'cpp', version: '0.1',
 
     'libwas:apreq2=disabled',
     'libwas:documentation=disabled',
+
+    # Not interested in compiler warnings from subprojects.
+    'openssl:werror=false',
+    'openssl:warning_level=0',
   ],
 )
 
