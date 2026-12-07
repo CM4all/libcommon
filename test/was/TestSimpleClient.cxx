@@ -233,14 +233,16 @@ public:
 	std::exception_ptr error;
 
 	/* virtual methods from Was::SimpleResponseHandler */
-	void OnWasResponse(Was::SimpleResponse &&_response) noexcept override {
+	bool OnWasResponse(Was::SimpleResponse &&_response) noexcept override {
 		++n_responses;
 		response = std::move(_response);
+		return true;
 	}
 
-	void OnWasError(std::exception_ptr _error) noexcept override {
+	bool OnWasError(std::exception_ptr _error) noexcept override {
 		++n_errors;
 		error = std::move(_error);
+		return true;
 	}
 };
 

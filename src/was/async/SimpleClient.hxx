@@ -28,9 +28,17 @@ class SimpleResponseHandler {
 public:
 	/**
 	 * A response was received.
+	 *
+	 * @return false if the #SimpleClient has been closed or
+	 * destroyed
 	 */
-	virtual void OnWasResponse(SimpleResponse &&response) noexcept = 0;
-	virtual void OnWasError(std::exception_ptr error) noexcept = 0;
+	virtual bool OnWasResponse(SimpleResponse &&response) noexcept = 0;
+
+	/**
+	 * @return false if the #SimpleClient has been closed or
+	 * destroyed
+	 */
+	virtual bool OnWasError(std::exception_ptr error) noexcept = 0;
 };
 
 /**

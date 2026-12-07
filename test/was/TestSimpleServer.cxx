@@ -115,14 +115,16 @@ public:
 		:event_loop(_event_loop) {}
 
 	// virtual methods from Was::SimpleResponseHandler
-	void OnWasResponse(Was::SimpleResponse &&_response) noexcept override {
+	bool OnWasResponse(Was::SimpleResponse &&_response) noexcept override {
 		response = std::move(_response);
 		event_loop.Break();
+		return true;
 	}
 
-	void OnWasError(std::exception_ptr _error) noexcept override {
+	bool OnWasError(std::exception_ptr _error) noexcept override {
 		error = std::move(_error);
 		event_loop.Break();
+		return true;
 	}
 };
 
