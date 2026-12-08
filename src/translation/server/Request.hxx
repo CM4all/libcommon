@@ -79,6 +79,13 @@ struct Request {
 
 	const char *suffix = nullptr;
 
+	/**
+	 * The file name suffix (without the dot) which was listed in
+	 * the #TranslationCommand::SCRIPT_SUFFIX packet of the
+	 * previous response.
+	 */
+	const char *script_suffix = nullptr;
+
 	std::span<const std::byte> directory_index{};
 
 	std::span<const std::byte> enotdir{};

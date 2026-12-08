@@ -11,6 +11,7 @@
 
 #include <algorithm> // for std::copy()
 #include <array>
+#include <cassert>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -1573,6 +1574,33 @@ public:
 			response.StringPacket(TranslationCommand::CONTENT_TYPE_LOOKUP,
 					      payload);
 			return *this;
+		}
+
+		auto ScriptSuffix(std::span<const std::string_view> suffixes) noexcept {
+			assert(!suffixes.empty());
+
+			std::size_t payload_size = suffixes.size() - 1;
+			for (const std::string_view i : suffixes)
+				payload_size += GetParamLength(i);
+
+			std::byte *p = response.WriteHeader(TranslationCommand::SCRIPT_SUFFIX,
+							    payload_size);
+
+			bool first = true;
+			for (const std::string_view i : suffixes) {
+				if (first)
+					first = false;
+				else
+					*p++ = std::byte{};
+
+				p = response.WriteStringParam(p, i);
+			}
+
+			return *this;
+		}
+
+		auto ScriptSuffix(std::initializer_list<std::string_view> suffixes) noexcept {
+			return ScriptSuffix(std::span{suffixes});
 		}
 
 		template<typename... Types>

@@ -2780,6 +2780,23 @@ TranslateParser::HandleRegularPacket(TranslationCommand command,
 		break;
 #endif
 
+	case TranslationCommand::SCRIPT_SUFFIX:
+#if TRANSLATION_ENABLE_RADDRESS
+		if (file_address == nullptr)
+			throw MisplacedPacket{};
+
+		if (file_address->script_suffixes.data() != nullptr)
+			throw DuplicatePacket{};
+
+		if (payload.empty())
+			throw MalformedPacket{};
+
+		file_address->script_suffixes = ToStringView(payload);
+		return;
+#else
+		break;
+#endif
+
 	case TranslationCommand::DIRECTORY_INDEX:
 #if TRANSLATION_ENABLE_RADDRESS
 		translate_client_directory_index(response, payload);

@@ -176,6 +176,11 @@ AllocatedRequest::Parse(TranslationCommand cmd, std::span<const std::byte> paylo
 		suffix = suffix_buffer.c_str();
 		break;
 
+	case TranslationCommand::SCRIPT_SUFFIX:
+		script_suffix_buffer = ToString(payload);
+		script_suffix = script_suffix_buffer.c_str();
+		break;
+
 	case TranslationCommand::DIRECTORY_INDEX:
 		directory_index_buffer = ToString(payload);
 		directory_index = AsBytes(directory_index_buffer);

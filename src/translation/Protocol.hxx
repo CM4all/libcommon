@@ -1434,6 +1434,17 @@ enum class TranslationCommand : uint16_t {
 	 * A string for argv[0], which will become the process name.
 	 */
 	PROCESS_NAME = 286,
+
+	/**
+	 * In a response containing #PATH: a null-separated list of
+	 * file name suffixes (without the dot) which shall be
+	 * executed instead of being delivered.  If the file has one
+	 * of these suffixes, the translation request is repeated with
+	 * a #SCRIPT_SUFFIX packet containing the actual suffix, and
+	 * the translation server may then return a resource address
+	 * which executes the file (e.g. #FASTCGI with #ACTION).
+	 */
+	SCRIPT_SUFFIX = 287,
 };
 
 struct TranslationHeader {

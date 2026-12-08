@@ -49,6 +49,8 @@ class AllocatedRequest : public Request {
 	std::string chain_buffer, chain_header_buffer;
 	std::string file_not_found_buffer, content_type_lookup_buffer;
 	std::string suffix_buffer;
+	std::string script_buffer;
+	std::string script_suffix_buffer;
 	std::string directory_index_buffer, enotdir_buffer;
 	std::string auth_buffer;
 
