@@ -1005,6 +1005,9 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 		}
 	}
 
+	if (p.args.empty())
+		throw MalformedPayloadError{};
+
 	try {
 		SpawnChild(id, name, std::move(p));
 	} catch (...) {
