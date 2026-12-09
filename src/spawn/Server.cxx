@@ -29,7 +29,7 @@
 #include "net/ReceiveMessage.hxx"
 #include "net/SocketError.hxx"
 #include "io/FileAt.hxx"
-#include "io/FileName.hxx" // for IsValidFilename()
+#include "io/FileName.hxx" // for IsValidFilename(), IsCanonicalAbsolutePath()
 #include "io/MakeDirectory.hxx"
 #include "io/UniqueFileDescriptor.hxx"
 #include "io/WriteFile.hxx"
@@ -593,6 +593,18 @@ ReadSafePathSegment(Payload &payload)
 	return s;
 }
 
+/**
+ * Read a mount target path, which must be canonical.
+ */
+static const char *
+ReadMountTarget(Payload &payload)
+{
+	const char *s = payload.ReadString();
+	if (!IsCanonicalAbsolutePath(s))
+		throw MalformedPayloadError{};
+	return s;
+}
+
 inline void
 SpawnServerConnection::HandleExecMessage(Payload payload,
 					 SpawnFdList &&fds)
@@ -768,7 +780,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 
 		case ExecCommand::MOUNT_TMPFS:
 			{
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				bool writable = payload.ReadBool();
 				mounts.emplace_front(Mount::Tmpfs{}, target,
 						     writable);
@@ -781,7 +793,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 		case ExecCommand::MOUNT_NAMED_TMPFS:
 			{
 				const char *source = ReadSafePathSegment(payload);
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				bool writable = payload.ReadBool();
 				mounts.emplace_front(Mount::NamedTmpfs{},
 						     source, target,
@@ -795,7 +807,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 		case ExecCommand::BIND_MOUNT:
 			{
 				const char *source = payload.ReadString();
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				bool writable = payload.ReadBool();
 				bool exec = payload.ReadBool();
 				mounts.emplace_front(source, target,
@@ -810,7 +822,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 		case ExecCommand::BIND_MOUNT_FILE:
 			{
 				const char *source = payload.ReadString();
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				mounts.emplace_front(source, target);
 				mounts.front().type = Mount::Type::BIND_FILE;
 				mounts.front().exec = payload.ReadBool();
@@ -823,7 +835,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 
 		case ExecCommand::FD_BIND_MOUNT:
 			{
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				bool writable = payload.ReadBool();
 				bool exec = payload.ReadBool();
 				mounts.emplace_front(nullptr, target,
@@ -838,7 +850,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 
 		case ExecCommand::FD_BIND_MOUNT_FILE:
 			{
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				mounts.emplace_front(nullptr, target);
 				mounts.front().type = Mount::Type::BIND_FILE;
 				mounts.front().source_fd = fds.Borrow();
@@ -852,7 +864,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 
 		case ExecCommand::WRITE_FILE:
 			{
-				const char *path = payload.ReadString();
+				const char *path = ReadMountTarget(payload);
 				const char *contents = payload.ReadString();
 				mounts.emplace_front(Mount::WriteFile{},
 						     path, contents);
@@ -865,7 +877,7 @@ SpawnServerConnection::HandleExecMessage(Payload payload,
 
 		case ExecCommand::SYMLINK:
 			{
-				const char *target = payload.ReadString();
+				const char *target = ReadMountTarget(payload);
 				const char *source = payload.ReadString();
 				mounts.emplace_front(source, target);
 				mounts.front().type = Mount::Type::SYMLINK;

@@ -6,6 +6,7 @@
 #include "lib/fmt/RuntimeError.hxx"
 #include "lib/fmt/SystemError.hxx"
 #include "io/FileAt.hxx"
+#include "io/FileName.hxx"
 #include "io/MakeDirectory.hxx"
 #include "io/Open.hxx"
 #include "io/UniqueFileDescriptor.hxx"
@@ -112,7 +113,7 @@ MakeDirs(FileDescriptor fd, std::string_view suffix, mode_t mode)
 void
 VfsBuilder::Add(std::string_view path)
 {
-	assert(path.empty() || path.front() == '/');
+	assert(path.empty() || IsCanonicalAbsolutePath(path));
 
 	const auto fw = FindWritable(path);
 	if (fw.item != nullptr) {
@@ -159,7 +160,7 @@ VfsBuilder::ScheduleRemount(uint_least64_t attr_set,
 UniqueFileDescriptor
 VfsBuilder::MakeOptionalDirectory(std::string_view path)
 {
-	assert(path.empty() || path.front() == '/');
+	assert(path.empty() || IsCanonicalAbsolutePath(path));
 
 	const auto fw = FindWritable(path);
 	if (fw.item == nullptr)

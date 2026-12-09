@@ -12,6 +12,7 @@
 #include "system/linux/Mount.hxx"
 #include "system/linux/openat2.h"
 #include "io/FileAt.hxx"
+#include "io/FileName.hxx"
 #include "io/NoSymlinks.hxx"
 #include "io/Open.hxx"
 #include "io/UniqueFileDescriptor.hxx"
@@ -370,6 +371,8 @@ Mount::ApplySymlink(VfsBuilder &vfs_builder) const
 inline void
 Mount::Apply(VfsBuilder &vfs_builder, FileDescriptor root_fd, FileDescriptor old_root_fd) const
 {
+	assert(IsCanonicalAbsolutePath(target));
+
 	switch (type) {
 	case Type::BIND:
 		ApplyBindMount(vfs_builder, root_fd, old_root_fd);
