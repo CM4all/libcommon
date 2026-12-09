@@ -39,3 +39,12 @@ IsValidFilename(const char *s) noexcept;
 [[gnu::pure]]
 bool
 IsValidFilename(std::string_view s) noexcept;
+
+/**
+ * Is this a canonical absolute path?  It must begin with a slash and
+ * must not contain empty, "." or ".." segments; the root directory
+ * itself is not accepted.
+ */
+[[gnu::pure]]
+bool
+IsCanonicalAbsolutePath(std::string_view p) noexcept;
