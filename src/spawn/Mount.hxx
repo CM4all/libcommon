@@ -16,6 +16,11 @@ class VfsBuilder;
 class StringBuilder;
 
 struct Mount : IntrusiveForwardListHook {
+	/**
+	 * For BIND and BIND_FILE: a path relative to the old (host)
+	 * root or, if it begins with a slash, an absolute path in
+	 * the new root.
+	 */
 	const char *source;
 	const char *target;
 

@@ -121,6 +121,19 @@ Mount::ExpandAll(AllocatorPtr alloc,
 
 #endif
 
+/**
+ * Determine where to look up the bind mount source: a path with a
+ * leading slash is in the new root, all others in the old root.
+ */
+static constexpr FileAt
+GetBindMountSource(const char *source, FileDescriptor root_fd,
+		   FileDescriptor old_root_fd) noexcept
+{
+	return *source == '/'
+		? FileAt{root_fd, source + 1}
+		: FileAt{old_root_fd, source};
+}
+
 inline void
 Mount::ApplyBindMount(VfsBuilder &vfs_builder, FileDescriptor root_fd,
 		      FileDescriptor old_root_fd) const
@@ -129,7 +142,7 @@ Mount::ApplyBindMount(VfsBuilder &vfs_builder, FileDescriptor root_fd,
 	FileAt source_at{source_fd, ""};
 
 	if (!source_fd.IsDefined()) {
-		const auto fd = TryOpenDirectoryPathNoSymlinks({old_root_fd, source});
+		const auto fd = TryOpenDirectoryPathNoSymlinks(GetBindMountSource(source, root_fd, old_root_fd));
 		if (!fd.IsDefined()) {
 			const int e = errno;
 			if (optional && e == ENOENT)
@@ -173,7 +186,7 @@ Mount::ApplyBindMountFile(VfsBuilder &vfs_builder, FileDescriptor root_fd,
 	FileAt source_at{source_fd, ""};
 
 	if (!source_fd.IsDefined()) {
-		const auto fd = TryOpenPathNoSymlinks({old_root_fd, source});
+		const auto fd = TryOpenPathNoSymlinks(GetBindMountSource(source, root_fd, old_root_fd));
 		if (!fd.IsDefined()) {
 			const int e = errno;
 			if (optional && e == ENOENT)
