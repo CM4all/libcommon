@@ -3,10 +3,12 @@ test(
   executable(
     'TestSpawn',
     'TestMountNamespaceOptions.cxx',
+    'TestMount.cxx',
     include_directories: inc,
     dependencies: [
       gtest,
       spawn_options_dep,
+      util_dep,
     ],
   ),
 )
