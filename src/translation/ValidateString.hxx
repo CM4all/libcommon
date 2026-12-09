@@ -2,6 +2,7 @@
 // Copyright CM4all GmbH
 // author: Max Kellermann <max.kellermann@ionos.com>
 
+#include "io/FileName.hxx"
 #include "util/CharUtil.hxx"
 #include "util/SpanCast.hxx"
 #include "util/StringVerify.hxx"
@@ -69,6 +70,17 @@ static constexpr bool
 IsValidAbsolutePath(std::string_view p) noexcept
 {
 	return IsValidNonEmptyString(p) && p.front() == '/';
+}
+
+/**
+ * Like IsValidAbsolutePath(), but additionally require a canonical
+ * path (see IsCanonicalAbsolutePath()).
+ */
+[[gnu::pure]]
+static constexpr bool
+IsValidCanonicalAbsolutePath(std::string_view p) noexcept
+{
+	return IsCanonicalAbsolutePath(p);
 }
 
 [[gnu::pure]]

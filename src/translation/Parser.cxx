@@ -620,7 +620,7 @@ TranslateParser::HandleMountTmpTmpfsExec(std::string_view payload)
 inline void
 TranslateParser::HandleMountHome(std::string_view payload)
 {
-	if (!IsValidAbsolutePath(payload))
+	if (!IsValidCanonicalAbsolutePath(payload))
 		throw MalformedPacket{};
 
 	auto &options = MakeMountNamespaceOptions("misplaced RLIMITS packet");
@@ -647,7 +647,7 @@ TranslateParser::HandleMountHome(std::string_view payload)
 inline void
 TranslateParser::HandleMountTmpfs(std::string_view payload, bool writable)
 {
-	if (!IsValidAbsolutePath(payload) ||
+	if (!IsValidCanonicalAbsolutePath(payload) ||
 	    /* not allowed for /tmp, use MOUNT_TMP_TMPFS
 	       instead! */
 	    payload == "/tmp"sv)
@@ -662,7 +662,7 @@ TranslateParser::HandleMountNamedTmpfs(std::string_view payload)
 {
 	const auto [source, target] = Split(payload, '\0');
 	if (!IsValidName(source) ||
-	    !IsValidAbsolutePath(target))
+	    !IsValidCanonicalAbsolutePath(target))
 		throw MalformedPacket{};
 
 	AddMount("misplaced MOUNT_NAMED_TMPFS packet",
@@ -678,7 +678,7 @@ TranslateParser::HandleBindMount(std::string_view payload,
 				 bool file)
 {
 	auto [_source, target] = Split(payload, '\0');
-	if (!IsValidAbsolutePath(target))
+	if (!IsValidCanonicalAbsolutePath(target))
 		throw MalformedPacket{};
 
 	const char *source;
@@ -724,7 +724,7 @@ TranslateParser::HandleSymlink(std::string_view payload)
 {
 	const auto [target, linkpath] = Split(payload, '\0');
 	if (!IsValidNonEmptyString(target) ||
-	    !IsValidAbsolutePath(linkpath))
+	    !IsValidCanonicalAbsolutePath(linkpath))
 		throw MalformedPacket{};
 
 	auto *m = alloc.New<Mount>(target.data(), linkpath.data());
@@ -736,7 +736,7 @@ inline void
 TranslateParser::HandleWriteFile(std::string_view payload)
 {
 	const auto [path, contents] = Split(payload, '\0');
-	if (!IsValidAbsolutePath(path) || contents.data() == nullptr ||
+	if (!IsValidCanonicalAbsolutePath(path) || contents.data() == nullptr ||
 	    !IsValidString(contents))
 		throw MalformedPacket{};
 
@@ -1177,7 +1177,7 @@ TranslateParser::HandleMountListenStream(std::span<const std::byte> payload)
 		throw DuplicatePacket{};
 
 	const auto [path, rest] = Split(ToStringView(payload), '\0');
-	if (!IsValidAbsolutePath(path))
+	if (!IsValidCanonicalAbsolutePath(path))
 		throw MalformedPacket{};
 
 	options.mount_listen_stream = payload;
