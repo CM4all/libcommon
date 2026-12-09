@@ -303,7 +303,9 @@ SpawnServerChild::OnCompletion(std::exception_ptr &&error) noexcept
 
 	if (error) {
 		connection.SendExecComplete(id, duration, GetFullMessage(std::move(error)));
-		connection.SendExit(id, W_EXITCODE(0xff, 0));
+
+		/* this deletes the object */
+		connection.OnChildProcessExit(id, W_EXITCODE(0xff, 0), this);
 	} else {
 		connection.SendExecComplete(id, duration, {});
 	}
