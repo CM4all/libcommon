@@ -4,6 +4,7 @@ test(
     'TestSpawn',
     'TestMountNamespaceOptions.cxx',
     'TestMount.cxx',
+    'TestMakeId.cxx',
     include_directories: inc,
     dependencies: [
       gtest,
