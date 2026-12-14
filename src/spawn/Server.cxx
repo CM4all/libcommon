@@ -214,6 +214,13 @@ class SpawnServerConnection final
 		std::string error;
 	};
 
+	/**
+	 * Error messages may contain request data; they are truncated
+	 * to this length so an EXEC_COMPLETE record always fits into
+	 * one datagram.
+	 */
+	static constexpr std::size_t MAX_ERROR_LENGTH = 1024;
+
 	std::forward_list<ExecCompleteItem> exec_complete_queue;
 
 	struct ExitQueueItem {
@@ -479,6 +486,9 @@ SpawnServerConnection::SendExecComplete(unsigned id,
 					std::chrono::steady_clock::duration duration,
 					std::string &&error) noexcept
 {
+	if (error.size() > MAX_ERROR_LENGTH)
+		error.resize(MAX_ERROR_LENGTH);
+
 	exec_complete_queue.emplace_front(id, duration, std::move(error));
 	ScheduleWrite();
 }
