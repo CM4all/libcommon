@@ -1135,15 +1135,29 @@ SpawnServerConnection::FlushExecCompleteQueue()
 
 	Serializer s{ResponseCommand::EXEC_COMPLETE};
 
-	for (std::size_t n = 0; n < 64 && !exec_complete_queue.empty(); ++n) {
-		const auto &i = exec_complete_queue.front();
+	std::size_t n = 0;
+	for (const auto &i : exec_complete_queue) {
+		const std::size_t record_size = sizeof(i.id) +
+			sizeof(i.duration) + i.error.size() + 1;
+		static_assert(1 + sizeof(i.id) + sizeof(i.duration) +
+			      MAX_ERROR_LENGTH + 1 <= MAX_DATAGRAM_SIZE);
+
+		if (n >= 64 || !s.CanWrite(record_size))
+			/* the rest goes into the next datagram */
+			break;
+
 		s.WriteUnsigned(i.id);
 		s.WriteT(i.duration);
 		s.WriteString(i.error);
-		exec_complete_queue.pop_front();
+		++n;
 	}
 
+	assert(n > 0);
+
 	::Send<1>(socket, s);
+
+	for (; n > 0; --n)
+		exec_complete_queue.pop_front();
 }
 
 inline void
