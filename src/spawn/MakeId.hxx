@@ -58,18 +58,22 @@ AppendIntBase32(StringBuilder &b, std::string_view prefix, I value)
 	AppendIntBase32(b, value);
 }
 
+/**
+ * Append a variable-length value, prefixed with its length to make
+ * it self-delimiting.
+ */
 inline void
 AppendValue(StringBuilder &b, std::string_view prefix, std::string_view value)
 {
-	AppendString(b, prefix);
+	AppendIntBase32(b, prefix, value.size());
+	b.Append(':');
 	AppendString(b, value);
 }
 
 inline void
 AppendValue(StringBuilder &b, std::string_view prefix, const char *value)
 {
-	AppendString(b, prefix);
-	AppendString(b, value);
+	AppendValue(b, prefix, std::string_view{value});
 }
 
 inline void
