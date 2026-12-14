@@ -38,6 +38,8 @@
 #include <utility>
 #include <vector>
 
+#include <poll.h>
+
 namespace {
 
 struct Packet {
@@ -69,6 +71,14 @@ public:
 
 	void CloseControl() noexcept {
 		socket.control.Close();
+	}
+
+	/**
+	 * Has the client closed its request body pipe?
+	 */
+	bool IsClientClosed() const noexcept {
+		struct pollfd pfd{.fd = socket.input.Get(), .events = POLLIN};
+		return poll(&pfd, 1, 0) == 1 && (pfd.revents & POLLHUP) != 0;
 	}
 
 	/**
@@ -733,9 +743,15 @@ enum class Action {
 	 * large).
 	 */
 	FAILING_REQUEST,
+
+	/**
+	 * Check whether the client has already been closed.
+	 */
+	CHECK_CLOSED,
 };
 
 class CallbackResponseHandler final : public Was::SimpleResponseHandler {
+	const RawPeer &peer;
 	TestClient &client;
 	const Action action;
 
@@ -746,8 +762,11 @@ public:
 	CancellablePointer nested_cancel_ptr;
 	bool nested_result = true;
 
-	CallbackResponseHandler(TestClient &_client, Action _action) noexcept
-		:client(_client), action(_action) {}
+	bool closed = false;
+
+	CallbackResponseHandler(const RawPeer &_peer, TestClient &_client,
+				Action _action) noexcept
+		:peer(_peer), client(_client), action(_action) {}
 
 	/* virtual methods from Was::SimpleResponseHandler */
 	bool OnWasResponse(Was::SimpleResponse &&) noexcept override {
@@ -777,6 +796,10 @@ private:
 					.uri = std::string(1024 * 1024, 'x'),
 				}, nested, nested_cancel_ptr);
 			return nested_result;
+
+		case Action::CHECK_CLOSED:
+			closed = peer.IsClientClosed();
+			return true;
 		}
 
 		std::unreachable();
@@ -806,7 +829,21 @@ enum class Path {
 	 * A protocol error aborts the request.
 	 */
 	PROTOCOL_ERROR,
+
+	/**
+	 * The peer closes the control socket.
+	 */
+	CONTROL_HANGUP,
 };
+
+/**
+ * Does this #Path close the client?
+ */
+static constexpr bool
+IsFatal(Path path) noexcept
+{
+	return path == Path::PROTOCOL_ERROR || path == Path::CONTROL_HANGUP;
+}
 
 } // anonymous namespace
 
@@ -818,7 +855,7 @@ TestCallback(Path path, Action action)
 	Fixture f;
 	f.client.delete_on_error = action != Action::CLOSE;
 
-	CallbackResponseHandler rh{f.client, action};
+	CallbackResponseHandler rh{f.peer, f.client, action};
 	CancellablePointer cancel_ptr;
 	ASSERT_TRUE(f.client.Get().SendRequest(Was::SimpleRequest{
 				.uri = "/foo",
@@ -862,13 +899,20 @@ TestCallback(Path path, Action action)
 	case Path::PROTOCOL_ERROR:
 		f.peer.Queue(WAS_COMMAND_REQUEST);
 		break;
+
+	case Path::CONTROL_HANGUP:
+		f.peer.CloseControl();
+		break;
 	}
 
-	/* more packets in the same batch, which must not be
-	   processed after the callback */
-	f.peer.Queue(WAS_COMMAND_NOP);
-	f.peer.Queue(WAS_COMMAND_NOP);
-	f.peer.Flush();
+	if (path != Path::CONTROL_HANGUP) {
+		/* more packets in the same batch, which must not be
+		   processed after the callback */
+		f.peer.Queue(WAS_COMMAND_NOP);
+		f.peer.Queue(WAS_COMMAND_NOP);
+		f.peer.Flush();
+	}
+
 	f.client.Run();
 
 	EXPECT_EQ(rh.n_calls, 1u);
@@ -891,6 +935,15 @@ TestCallback(Path path, Action action)
 		EXPECT_FALSE(f.client.IsAlive());
 		EXPECT_EQ(f.client.n_errors, 1u);
 		break;
+
+	case Action::CHECK_CLOSED:
+		/* after a fatal error, the client must be closed
+		   before the response handler runs, so it cannot
+		   submit a new request */
+		EXPECT_EQ(rh.closed, IsFatal(path));
+		EXPECT_EQ(f.client.IsAlive(), !IsFatal(path));
+		EXPECT_EQ(f.client.n_errors, IsFatal(path) ? 1u : 0u);
+		break;
 	}
 }
 
@@ -898,9 +951,9 @@ static void
 TestCallback(Path path)
 {
 	for (const auto action : {Action::DESTROY, Action::CLOSE,
-				  Action::FAILING_REQUEST}) {
-		if (action == Action::FAILING_REQUEST &&
-		    path == Path::PROTOCOL_ERROR)
+				  Action::FAILING_REQUEST,
+				  Action::CHECK_CLOSED}) {
+		if (action == Action::FAILING_REQUEST && IsFatal(path))
 			/* illegal: the client is already closed */
 			continue;
 
@@ -932,4 +985,9 @@ TEST(WasSimpleClient, CallbackPipe)
 TEST(WasSimpleClient, CallbackProtocolError)
 {
 	TestCallback(Path::PROTOCOL_ERROR);
+}
+
+TEST(WasSimpleClient, CallbackControlHangup)
+{
+	TestCallback(Path::CONTROL_HANGUP);
 }
