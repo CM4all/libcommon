@@ -92,7 +92,8 @@ public:
 	}
 
 	/**
-	 * Send a request.
+	 * Send a request.  Must not be called after an error has
+	 * closed the client.
 	 *
 	 * @return false if the request could not be submitted; this
 	 * includes the case where a previous request is still being

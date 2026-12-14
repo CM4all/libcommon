@@ -899,6 +899,11 @@ TestCallback(Path path)
 {
 	for (const auto action : {Action::DESTROY, Action::CLOSE,
 				  Action::FAILING_REQUEST}) {
+		if (action == Action::FAILING_REQUEST &&
+		    path == Path::PROTOCOL_ERROR)
+			/* illegal: the client is already closed */
+			continue;
+
 		SCOPED_TRACE(static_cast<int>(action));
 		TestCallback(path, action);
 	}

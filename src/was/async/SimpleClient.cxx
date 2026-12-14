@@ -67,6 +67,7 @@ SimpleClient::SendRequest(SimpleRequest &&request,
 			  CancellablePointer &cancel_ptr) noexcept
 {
 	assert(state == State::IDLE);
+	assert(control.IsDefined());
 
 	if (stopping)
 		/* the previous request is still being canceled; the
@@ -99,6 +100,7 @@ SimpleClient::SendRequest(SimpleRequest &&request,
 			  CancellablePointer &cancel_ptr) noexcept
 {
 	assert(state == State::IDLE);
+	assert(control.IsDefined());
 
 	if (stopping)
 		/* the previous request is still being canceled; the
@@ -125,13 +127,15 @@ SimpleClient::SendRequest(SimpleRequest &&request,
 void
 SimpleClient::AbortError(std::exception_ptr error) noexcept
 {
-	if (state != State::IDLE) {
-		state = State::IDLE;
-		if (!response_handler->OnWasError(error))
-			return;
-	}
+	const bool pending = state != State::IDLE;
+	state = State::IDLE;
 
+	/* close first so the handlers cannot submit a new request */
 	Close();
+
+	if (pending && !response_handler->OnWasError(error))
+		return;
+
 	handler.OnWasError(error);
 }
 
