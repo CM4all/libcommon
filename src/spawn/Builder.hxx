@@ -43,6 +43,13 @@ public:
 		buffer[size++] = static_cast<std::byte>(cmd);
 	}
 
+	/**
+	 * Is there enough room for the specified number of bytes?
+	 */
+	constexpr bool CanWrite(std::size_t n) const noexcept {
+		return size + n <= buffer.size();
+	}
+
 	void WriteByte(std::byte value) {
 		if (size >= buffer.size())
 			throw PayloadTooLargeError();
