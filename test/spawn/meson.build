@@ -13,6 +13,21 @@ test(
   ),
 )
 
+test(
+  'TestSpawnServer',
+  executable(
+    'TestSpawnServer',
+    'TestServer.cxx',
+    include_directories: inc,
+    dependencies: [
+      gtest,
+      spawn_dep,
+      net_dep,
+      util_dep,
+    ],
+  ),
+)
+
 if is_variable('libseccomp') and libseccomp.found()
   test(
     'TestSyscallFilter',
