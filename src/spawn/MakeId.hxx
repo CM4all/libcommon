@@ -39,6 +39,25 @@ AppendOptional(StringBuilder &b, char ch, bool append)
 		b.Append(ch);
 }
 
+template<std::integral I>
+inline void
+AppendIntBase32(StringBuilder &b, I value)
+{
+	b.CheckAppend(MAX_INT_BASE32_LENGTH<I>);
+
+	const auto w = b.Write();
+	char *p = FormatIntBase32(w.data(), value);
+	b.Extend(p - w.data());
+}
+
+template<std::integral I>
+inline void
+AppendIntBase32(StringBuilder &b, std::string_view prefix, I value)
+{
+	b.Append(prefix);
+	AppendIntBase32(b, value);
+}
+
 inline void
 AppendValue(StringBuilder &b, std::string_view prefix, std::string_view value)
 {
@@ -58,25 +77,6 @@ AppendOptionalValue(StringBuilder &b, std::string_view prefix, const char *value
 {
 	if (value != nullptr)
 		AppendValue(b, prefix, value);
-}
-
-template<std::integral I>
-inline void
-AppendIntBase32(StringBuilder &b, I value)
-{
-	b.CheckAppend(MAX_INT_BASE32_LENGTH<I>);
-
-	const auto w = b.Write();
-	char *p = FormatIntBase32(w.data(), value);
-	b.Extend(p - w.data());
-}
-
-template<std::integral I>
-inline void
-AppendIntBase32(StringBuilder &b, std::string_view prefix, I value)
-{
-	b.Append(prefix);
-	AppendIntBase32(b, value);
 }
 
 inline void
