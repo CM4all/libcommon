@@ -118,8 +118,8 @@ ChildOptions::MakeId(StringBuilder &b) const
 	AppendOptionalDjbHash(b, ";cd"sv, chdir);
 	AppendOptionalDjbHash(b, ";e"sv, stderr_path);
 
-	AppendOptional(b, 'j', stderr_jailed);
-	AppendOptional(b, 'p', stderr_pond);
+	AppendOptional(b, ";sj"sv, stderr_jailed);
+	AppendOptional(b, ";sp"sv, stderr_pond);
 
 	for (const std::string_view i : env) {
 		const auto [name, value] = Split(i, '=');
