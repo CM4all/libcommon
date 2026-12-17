@@ -338,6 +338,15 @@ public:
 	void SetSchema(const char *schema);
 
 	/**
+	 * Begin a transaction with isolation level "READ COMMITTED".
+	 *
+	 * Throws #Error on error.
+	 */
+	void BeginReadCommitted() {
+		Execute("BEGIN ISOLATION LEVEL READ COMMITTED");
+	}
+
+	/**
 	 * Begin a transaction with isolation level "SERIALIZABLE".
 	 *
 	 * Throws #Error on error.
@@ -371,6 +380,25 @@ public:
 	 */
 	void Rollback() {
 		Execute("ROLLBACK");
+	}
+
+	/**
+	 * Invoke the given function from within a "READ COMMITTED"
+	 * transaction.  Performs automatic rollback if the function
+	 * throws an exception.
+	 */
+	void DoReadCommitted(std::invocable<> auto f) {
+		BeginReadCommitted();
+
+		try {
+			f();
+		} catch (...) {
+			if (IsDefined())
+				Rollback();
+			throw;
+		}
+
+		Commit();
 	}
 
 	/**
