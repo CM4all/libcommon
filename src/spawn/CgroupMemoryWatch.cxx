@@ -13,6 +13,7 @@
 #include "util/NumberParser.hxx"
 #include "util/PrintException.hxx"
 #include "util/SpanCast.hxx"
+#include "util/StringSplit.hxx"
 #include "util/StringStrip.hxx"
 
 #include <string_view>
@@ -28,21 +29,44 @@ OpenMemoryUsage(FileDescriptor group_fd)
 }
 
 static uint_least64_t
+ParseUint64(std::string_view s)
+{
+	const auto value = ParseInteger<uint_least64_t>(StripRight(s));
+	if (!value)
+		throw std::runtime_error("Failed to parse cgroup file");
+
+	return *value;
+}
+
+static uint_least64_t
 ReadUint64(FileDescriptor fd)
 {
-	return WithSmallTextFile<64>(fd, [](std::string_view contents){
-		const auto value = ParseInteger<uint_least64_t>(StripRight(contents));
-		if (!value)
-			throw std::runtime_error("Failed to parse cgroup file");
+	return WithSmallTextFile<64>(fd, ParseUint64);
+}
 
-		return *value;
+/**
+ * Determine the amount of memory which the kernel can reclaim
+ * cheaply from "memory.stat".
+ */
+static uint_least64_t
+ReadReclaimable(FileDescriptor fd)
+{
+	uint_least64_t result = 0;
+
+	ForEachTextLine<8192>(fd, [&result](std::string_view line){
+		const auto [name, value] = Split(line, ' ');
+		if (name == "inactive_file"sv || name == "slab_reclaimable"sv)
+			result += ParseUint64(value);
 	});
+
+	return result;
 }
 
 CgroupMemoryWatch::CgroupMemoryWatch(EventLoop &event_loop,
 				     FileDescriptor group_fd,
 				     BoundMethod<void(uint_least64_t value) noexcept> _callback)
 	:fd(OpenMemoryUsage(group_fd)),
+	 stat_fd(OpenReadOnly({group_fd, "memory.stat"})),
 	 inotify(event_loop, *this),
 	 pressure(event_loop, BIND_THIS_METHOD(OnPressure)),
 	 callback(_callback)
@@ -70,6 +94,20 @@ uint_least64_t
 CgroupMemoryWatch::GetMemoryUsage() const
 {
 	return ReadUint64(fd);
+}
+
+uint_least64_t
+CgroupMemoryWatch::GetEffectiveMemoryUsage(uint_least64_t reserve) const
+{
+	const uint_least64_t usage = GetMemoryUsage();
+	const uint_least64_t reclaimable = ReadReclaimable(stat_fd);
+	if (reclaimable <= reserve)
+		return usage;
+
+	const uint_least64_t excluded = reclaimable - reserve;
+
+	/* the two files are not read atomically */
+	return usage > excluded ? usage - excluded : 0;
 }
 
 void

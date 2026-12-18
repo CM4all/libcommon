@@ -13,6 +13,11 @@
 class CgroupMemoryWatch final : InotifyHandler {
 	UniqueFileDescriptor fd;
 
+	/**
+	 * "memory.stat"
+	 */
+	UniqueFileDescriptor stat_fd;
+
 	InotifyEvent inotify;
 
 	/**
@@ -45,6 +50,18 @@ public:
 	 * Throws on error.
 	 */
 	uint_least64_t GetMemoryUsage() const;
+
+	/**
+	 * Like GetMemoryUsage(), but excludes memory which the kernel
+	 * can reclaim cheaply (inactive page cache and reclaimable
+	 * slab).
+	 *
+	 * Throws on error.
+	 *
+	 * @param reserve the amount of reclaimable memory which is
+	 * still counted, to leave room for the page cache working set
+	 */
+	uint_least64_t GetEffectiveMemoryUsage(uint_least64_t reserve) const;
 
 private:
 	void OnPressure(unsigned events) noexcept;
