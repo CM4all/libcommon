@@ -25,8 +25,8 @@ public:
 		       BIND_THIS_METHOD(OnCgroupWatch)) {}
 
 private:
-	void OnCgroupWatch(uint64_t value) noexcept {
-		fmt::print("{}\n", value);
+	void OnCgroupWatch(uint64_t value, bool pressure) noexcept {
+		fmt::print("{}{}\n", value, pressure ? " (pressure)" : "");
 	}
 };
 

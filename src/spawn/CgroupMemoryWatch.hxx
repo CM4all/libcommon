@@ -25,7 +25,11 @@ class CgroupMemoryWatch final : InotifyHandler {
 	 */
 	PipeEvent pressure;
 
-	BoundMethod<void(uint_least64_t value) noexcept> callback;
+	/**
+	 * @param pressure true if this is a "memory.pressure" (PSI)
+	 * notification, false for a "memory.events" change
+	 */
+	BoundMethod<void(uint_least64_t value, bool pressure) noexcept> callback;
 
 public:
 	/**
@@ -36,7 +40,7 @@ public:
 	 */
 	CgroupMemoryWatch(EventLoop &event_loop,
 			  FileDescriptor group_fd,
-			  BoundMethod<void(uint_least64_t value) noexcept> _callback);
+			  BoundMethod<void(uint_least64_t value, bool pressure) noexcept> _callback);
 
 	~CgroupMemoryWatch() noexcept;
 

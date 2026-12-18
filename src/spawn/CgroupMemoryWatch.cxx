@@ -64,7 +64,7 @@ ReadReclaimable(FileDescriptor fd)
 
 CgroupMemoryWatch::CgroupMemoryWatch(EventLoop &event_loop,
 				     FileDescriptor group_fd,
-				     BoundMethod<void(uint_least64_t value) noexcept> _callback)
+				     BoundMethod<void(uint_least64_t value, bool pressure) noexcept> _callback)
 	:fd(OpenMemoryUsage(group_fd)),
 	 stat_fd(OpenReadOnly({group_fd, "memory.stat"})),
 	 inotify(event_loop, *this),
@@ -126,7 +126,7 @@ CgroupMemoryWatch::OnPressure(unsigned events) noexcept
 		PrintException(std::current_exception());
 	}
 
-	callback(value);
+	callback(value, true);
 }
 
 void
@@ -140,7 +140,7 @@ CgroupMemoryWatch::OnInotify(int, unsigned, const char *)
 		PrintException(std::current_exception());
 	}
 
-	callback(value);
+	callback(value, false);
 }
 
 void
