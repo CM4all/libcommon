@@ -41,6 +41,7 @@ if get_variable('libcommon_enable_spawn_server', true)
     spawn_sources += [
       'Systemd.cxx',
       'ScopeProcess.cxx',
+      'ReclaimProcess.cxx',
     ]
 
     libsystemd = dependency('libsystemd')

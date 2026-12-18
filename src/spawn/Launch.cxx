@@ -6,6 +6,7 @@
 #include "ErrorPipe.hxx"
 #include "Config.hxx"
 #include "ScopeProcess.hxx"
+#include "ReclaimProcess.hxx"
 #include "Systemd.hxx"
 #include "CgroupState.hxx"
 #include "Server.hxx"
@@ -54,6 +55,18 @@ Chown(FileDescriptor mount, uid_t uid, gid_t gid, gid_t procs_gid) noexcept
 {
 	fchownat(mount.Get(), ".", uid, gid, AT_SYMLINK_NOFOLLOW);
 	fchownat(mount.Get(), "cgroup.procs", uid, procs_gid,
+		 AT_SYMLINK_NOFOLLOW);
+}
+
+/**
+ * The "memory.reclaim" file is owned by root and writable only by its
+ * owner.  Errors are ignored; StartReclaimProcess() will fail to open
+ * it.
+ */
+static void
+ChownReclaim(FileDescriptor group_fd, uid_t uid) noexcept
+{
+	fchownat(group_fd.Get(), "memory.reclaim", uid, -1,
 		 AT_SYMLINK_NOFOLLOW);
 }
 
@@ -246,10 +259,36 @@ RunSpawnServer2(const SpawnConfig &config, SpawnHook *hook,
 			return EXIT_FAILURE;
 		}
 	}
+
+	UniqueSocketDescriptor reclaim;
+	if (config.reclaim_enabled && cgroup_state.IsEnabled()) {
+		/* we still have CAP_CHOWN */
+		ChownReclaim(cgroup_state.group_fd,
+			     config.spawner_uid_gid.effective_uid);
+
+		try {
+			reclaim = StartReclaimProcess(cgroup_state.group_fd);
+		} catch (...) {
+			WriteErrorPipe(error_pipe_w,
+				       "Failed to start reclaim process: ",
+				       std::current_exception());
+			return EXIT_FAILURE;
+		}
+	}
 #endif // HAVE_LIBSYSTEMD
 
 	try {
 		EasySendMessage(socket, cgroup_state.group_fd);
+
+#ifdef HAVE_LIBSYSTEMD
+		if (config.reclaim_enabled) {
+			EasySendMessage(socket, reclaim.ToFileDescriptor());
+
+			/* close our copy, or else the reclaim process
+			   would never see EOF */
+			reclaim.Close();
+		}
+#endif
 	} catch (...) {
 		WriteErrorPipe(error_pipe_w,
 			       "Failed to send cgroup fd: ",
@@ -361,9 +400,18 @@ LaunchSpawnServer(const SpawnConfig &config, SpawnHook *hook)
 	(void)for_client.WaitReadable(-1);
 	auto cgroup = EasyReceiveMessageWithOneFD(for_client);
 
+	UniqueSocketDescriptor reclaim;
+#ifdef HAVE_LIBSYSTEMD
+	if (config.reclaim_enabled) {
+		(void)for_client.WaitReadable(-1);
+		reclaim = UniqueSocketDescriptor{EasyReceiveMessageWithOneFD(for_client)};
+	}
+#endif
+
 	return {
 		.pidfd = std::move(pidfd),
 		.socket = std::move(for_client),
 		.cgroup = std::move(cgroup),
+		.reclaim = std::move(reclaim),
 	};
 }

@@ -73,6 +73,19 @@ struct SpawnConfig {
 	 * debugging/development if launched by an unprivileged user.
 	 */
 	CreateSystemdScope create_systemd_scope = CreateSystemdScope::YES;
+
+	/**
+	 * Does the client support the "reclaim" process?  Only if
+	 * this is set, #SpawnConfigParser accepts the "reclaim"
+	 * option.
+	 */
+	bool reclaim_allowed = false;
+
+	/**
+	 * Start a process which writes to "memory.reclaim" on behalf
+	 * of the client?  See LaunchSpawnServerResult::reclaim.
+	 */
+	bool reclaim_enabled = false;
 #endif
 
 	/**

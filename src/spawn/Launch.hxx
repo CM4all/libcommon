@@ -24,6 +24,13 @@ struct LaunchSpawnServerResult {
 	 * spawner.
 	 */
 	UniqueFileDescriptor cgroup;
+
+	/**
+	 * A seqpacket socket connection to the "reclaim" process (see
+	 * StartReclaimProcess()) if SpawnConfig::reclaim was set and
+	 * the cgroup has a "memory.reclaim" file.
+	 */
+	UniqueSocketDescriptor reclaim;
 };
 
 /**

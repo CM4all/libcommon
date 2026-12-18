@@ -251,6 +251,9 @@ SpawnConfigParser::ParseLine(FileLineParser &line)
 			config.create_systemd_scope = OPTIONAL;
 		else
 			throw std::runtime_error{"Invalid `create_systemd_scope` value"};
+	} else if (config.reclaim_allowed && StringIsEqual(word, "reclaim")) {
+		config.reclaim_enabled = line.NextBool();
+		line.ExpectEnd();
 	} else if (StringIsEqualIgnoreCase(word, "CPUWeight")) {
 		config.systemd_scope_properties.cpu_weight =
 			ParseCPUWeight(line.ExpectValueAndEnd());
