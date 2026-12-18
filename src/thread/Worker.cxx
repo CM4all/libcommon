@@ -5,6 +5,7 @@
 #include "Worker.hxx"
 #include "Queue.hxx"
 #include "Job.hxx"
+#include "Name.hxx"
 #include "system/Error.hxx"
 #include "util/ByteSizes.hxx"
 #include "util/ScopeExit.hxx"
@@ -24,6 +25,8 @@ ThreadWorker::Run(void *ctx) noexcept
 {
 	/* reduce glibc's thread cancellation overhead */
 	pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, nullptr);
+
+	SetThreadName("worker");
 
 	auto &w = *static_cast<ThreadWorker *>(ctx);
 	w.Run();
