@@ -76,8 +76,8 @@ struct SpawnConfig {
 
 	/**
 	 * Does the client support the "reclaim" process?  Only if
-	 * this is set, #SpawnConfigParser accepts the "reclaim"
-	 * option.
+	 * this is set, #SpawnConfigParser accepts the
+	 * "proactive_memory_reclaim" option.
 	 */
 	bool reclaim_allowed = false;
 
