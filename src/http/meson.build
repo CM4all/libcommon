@@ -1,6 +1,7 @@
 http_sources = [
   'HeaderName.cxx',
   'List.cxx',
+  'ETag.cxx',
   'Date.cxx',
   'Range.cxx',
   'Status.cxx',
