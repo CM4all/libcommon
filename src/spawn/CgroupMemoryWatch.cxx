@@ -10,6 +10,7 @@
 #include "io/UniqueFileDescriptor.hxx"
 #include "io/linux/ProcPath.hxx"
 #include "system/Error.hxx"
+#include "system/PageSize.hxx"
 #include "util/NumberParser.hxx"
 #include "util/PrintException.hxx"
 #include "util/SpanCast.hxx"
@@ -44,19 +45,31 @@ ReadUint64(FileDescriptor fd)
 	return WithSmallTextFile<64>(fd, ParseUint64);
 }
 
-/**
- * Determine the amount of memory which the kernel can reclaim
- * cheaply from "memory.stat".
- */
-static uint_least64_t
-ReadReclaimable(FileDescriptor fd)
+struct MemoryStat {
+	/**
+	 * The amount of memory which the kernel can reclaim
+	 * cheaply [bytes] (inactive page cache and reclaimable
+	 * slab).
+	 */
+	uint_least64_t reclaimable = 0;
+
+	/**
+	 * "workingset_refault_file" [pages].
+	 */
+	uint_least64_t refault_file = 0;
+};
+
+static MemoryStat
+ReadMemoryStat(FileDescriptor fd)
 {
-	uint_least64_t result = 0;
+	MemoryStat result;
 
 	ForEachTextLine<8192>(fd, [&result](std::string_view line){
 		const auto [name, value] = Split(line, ' ');
 		if (name == "inactive_file"sv || name == "slab_reclaimable"sv)
-			result += ParseUint64(value);
+			result.reclaimable += ParseUint64(value);
+		else if (name == "workingset_refault_file"sv)
+			result.refault_file = ParseUint64(value);
 	});
 
 	return result;
@@ -96,18 +109,19 @@ CgroupMemoryWatch::GetMemoryUsage() const
 	return ReadUint64(fd);
 }
 
-uint_least64_t
+CgroupMemoryWatch::EffectiveMemoryUsage
 CgroupMemoryWatch::GetEffectiveMemoryUsage(uint_least64_t reserve) const
 {
 	const uint_least64_t usage = GetMemoryUsage();
-	const uint_least64_t reclaimable = ReadReclaimable(stat_fd);
-	if (reclaimable <= reserve)
-		return usage;
+	const auto stat = ReadMemoryStat(stat_fd);
+	const uint_least64_t refault_file = stat.refault_file * PAGE_SIZE;
+	if (stat.reclaimable <= reserve)
+		return {usage, refault_file};
 
-	const uint_least64_t excluded = reclaimable - reserve;
+	const uint_least64_t excluded = stat.reclaimable - reserve;
 
 	/* the two files are not read atomically */
-	return usage > excluded ? usage - excluded : 0;
+	return {usage > excluded ? usage - excluded : 0, refault_file};
 }
 
 void

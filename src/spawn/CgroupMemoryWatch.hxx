@@ -55,6 +55,17 @@ public:
 	 */
 	uint_least64_t GetMemoryUsage() const;
 
+	struct EffectiveMemoryUsage {
+		uint_least64_t usage;
+
+		/**
+		 * "workingset_refault_file" (the total size of page
+		 * cache pages which were faulted in again shortly
+		 * after being reclaimed) [bytes].
+		 */
+		uint_least64_t refault_file;
+	};
+
 	/**
 	 * Like GetMemoryUsage(), but excludes memory which the kernel
 	 * can reclaim cheaply (inactive page cache and reclaimable
@@ -65,7 +76,7 @@ public:
 	 * @param reserve the amount of reclaimable memory which is
 	 * still counted, to leave room for the page cache working set
 	 */
-	uint_least64_t GetEffectiveMemoryUsage(uint_least64_t reserve) const;
+	EffectiveMemoryUsage GetEffectiveMemoryUsage(uint_least64_t reserve) const;
 
 private:
 	void OnPressure(unsigned events) noexcept;
