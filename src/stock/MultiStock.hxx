@@ -305,8 +305,13 @@ class MultiStock {
 			MultiStockClass &_inner_class) noexcept;
 		~MapItem() noexcept;
 
-		bool IsEmpty() const noexcept {
-			return items.empty() && waiting.empty();
+		/**
+		 * Is this MapItem unused and safe to erase?  (No items,
+		 * no waiters, no in-flight create and no pending retry.)
+		 */
+		bool IsUnused() const noexcept {
+			return items.empty() && waiting.empty() &&
+				!get_cancel_ptr && !retry_event.IsPending();
 		}
 
 		std::size_t GetActiveCount() const noexcept {
@@ -371,15 +376,6 @@ class MultiStock {
 		void Expire(Event::TimePoint time) noexcept;
 
 	private:
-		/**
-		 * Is this MapItem unused and safe to erase?  (No items,
-		 * no waiters, no in-flight create and no pending retry.)
-		 */
-		bool IsUnused() const noexcept {
-			return items.empty() && waiting.empty() &&
-				!get_cancel_ptr && !retry_event.IsPending();
-		}
-
 		[[gnu::pure]]
 		OuterItem &ToOuterItem(StockItem &shared_item) noexcept;
 
