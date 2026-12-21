@@ -12,6 +12,7 @@
 #include <forward_list>
 #include <functional>
 #include <list>
+#include <memory>
 
 namespace {
 
@@ -135,7 +136,7 @@ struct Partition {
 	Instance &instance;
 	const char *const key;
 
-	std::size_t factory_created = 0, factory_failed = 0;
+	std::size_t factory_created = 0, factory_failed = 0, factory_canceled = 0;
 	std::size_t destroyed = 0;
 	std::size_t total = 0, waiting = 0, ready = 0, failed = 0;
 
@@ -324,6 +325,7 @@ MyStockClass::DeferredRequest::OnDeferred() noexcept
 void
 MyStockClass::DeferredRequest::Cancel() noexcept
 {
+	++partition.factory_canceled;
 	delete this;
 }
 
@@ -1550,6 +1552,48 @@ TEST(MultiStock, ContinueOnCancelError)
 	ASSERT_EQ(foo.destroyed, 0);
 	ASSERT_EQ(foo.total, 0);
 	ASSERT_EQ(foo.failed, 0);
+}
+
+/**
+ * Test ShouldContinueOnCancel(): destroy the MultiStock while a
+ * continued create is still in progress.  The create must be
+ * canceled, and nothing may be leaked.
+ */
+static void
+TestContinueOnCancelDestroy(bool error)
+{
+	auto instance = std::make_unique<Instance>();
+
+	Partition foo{*instance, "foo"};
+	foo.defer_create = true;
+	foo.should_continue_on_cancel = true;
+	if (error)
+		foo.next_error = std::make_exception_ptr(std::runtime_error{"Error"});
+
+	foo.Get(2);
+
+	/* cancel all waiters; the create continues */
+	foo.leases.clear();
+
+	ASSERT_EQ(foo.factory_canceled, 0);
+
+	/* destroy the MultiStock (and the EventLoop) without letting
+	   the deferred create complete */
+	instance.reset();
+
+	EXPECT_EQ(foo.factory_created, 0);
+	EXPECT_EQ(foo.factory_failed, 0);
+	EXPECT_EQ(foo.factory_canceled, 1);
+}
+
+TEST(MultiStock, ContinueOnCancelDestroy)
+{
+	TestContinueOnCancelDestroy(false);
+}
+
+TEST(MultiStock, ContinueOnCancelDestroyError)
+{
+	TestContinueOnCancelDestroy(true);
 }
 
 /**
