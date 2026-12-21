@@ -530,7 +530,10 @@ MultiStock::MapItem::DeleteEmptyItems(const OuterItem *except) noexcept
 {
 	items.remove_and_dispose_if([except](const auto &item){
 		return &item != except && item.IsEmpty();
-	}, DeleteDisposer{});
+	}, [this](auto *j){
+		counters += j->GetCounters();
+		delete j;
+	});
 }
 
 std::size_t
@@ -544,7 +547,10 @@ MultiStock::MapItem::DiscardUnused() noexcept
 
 	return items.remove_and_dispose_if([](const auto &item){
 		return !item.IsBusy();
-	}, DeleteDisposer{});
+	}, [this](auto *j){
+		counters += j->GetCounters();
+		delete j;
+	});
 }
 
 inline void
