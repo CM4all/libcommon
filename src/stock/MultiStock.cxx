@@ -845,8 +845,10 @@ MultiStock::~MultiStock() noexcept
 {
 	DiscardUnused();
 
-	/* by now, all leases must be freed */
-	assert(map.empty());
+	/* the remaining MapItems have a create in flight which was
+	   continued after all waiters were canceled
+	   (ShouldContinueOnCancel()); ~MapItem() cancels it */
+	map.clear_and_dispose(DeleteDisposer{});
 }
 
 void
