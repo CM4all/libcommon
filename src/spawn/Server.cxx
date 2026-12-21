@@ -1184,7 +1184,11 @@ inline void
 SpawnServerConnection::FlushOutput()
 {
 	FlushExecCompleteQueue();
-	FlushExitQueue();
+
+	if (exec_complete_queue.empty())
+		/* an EXIT must not overtake the EXEC_COMPLETE of the
+		   same process */
+		FlushExitQueue();
 
 	if (const auto now = GetEventLoop().SteadyNow(); now >= next_stats_send) {
 		next_stats_send = now + std::chrono::milliseconds{200};
