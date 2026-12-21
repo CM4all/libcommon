@@ -250,6 +250,22 @@ public:
 	}
 
 	/**
+	 * Like remove_and_dispose_if(), but move all matching items
+	 * to a new linked list and only then disposes of all of them.
+	 * This allows the disposer to manipulate the container.
+	 */
+	std::size_t safe_remove_and_dispose_if(std::predicate<const_reference> auto pred,
+					       Disposer<value_type> auto disposer) noexcept {
+		Bucket tmp;
+		std::size_t n = 0;
+		for (auto &bucket : table)
+			n += tmp.splice_if(bucket, pred);
+		counter -= n;
+		tmp.clear_and_dispose(disposer);
+		return n;
+	}
+
+	/**
 	 * Remove and dispose all items with the specified key.
 	 *
 	 * @return the number of removed items

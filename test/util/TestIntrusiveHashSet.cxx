@@ -326,3 +326,53 @@ TEST(IntrusiveHashSet, SafeRemoveAndDisposeKeyIf)
 	EXPECT_TRUE(d.is_linked());
 	EXPECT_NE(set.find(d), set.end());
 }
+
+/**
+ * safe_remove_and_dispose_if() moves all matching items (of all
+ * buckets) to a temporary list before disposing them, so the disposer
+ * may manipulate the container.
+ */
+TEST(IntrusiveHashSet, SafeRemoveAndDisposeIf)
+{
+	/* 1, 4 and 7 are in the same bucket */
+	IntItem a{1}, b{4}, c{2}, d{3}, e{7};
+
+	IntrusiveHashSet<IntItem, 3,
+			 IntrusiveHashSetOperators<IntItem, std::identity,
+						   IntItem::Hash,
+						   IntItem::Equal>> set;
+	set.insert(a);
+	set.insert(b);
+	set.insert(c);
+	set.insert(d);
+	set.insert(e);
+
+	std::size_t disposed = 0;
+
+	/* remove a, c and e; the disposer erases b, which is between
+	   a and e in their bucket and would therefore corrupt
+	   remove_and_dispose_if()'s iteration */
+	const std::size_t n = set.safe_remove_and_dispose_if(
+		[](const IntItem &i){ return i.value != 3 && i.value != 4; },
+		[&](IntItem *){
+			++disposed;
+			if (b.is_linked())
+				set.erase(set.iterator_to(b));
+		});
+
+	EXPECT_EQ(n, std::size_t(3));
+	EXPECT_EQ(disposed, std::size_t(3));
+
+	EXPECT_FALSE(a.is_linked());
+	EXPECT_FALSE(b.is_linked());
+	EXPECT_FALSE(c.is_linked());
+	EXPECT_TRUE(d.is_linked());
+	EXPECT_FALSE(e.is_linked());
+
+	EXPECT_EQ(set.size(), std::size_t(1));
+	EXPECT_EQ(set.find(1), set.end());
+	EXPECT_EQ(set.find(4), set.end());
+	EXPECT_EQ(set.find(2), set.end());
+	EXPECT_EQ(set.find(7), set.end());
+	EXPECT_EQ(set.find(3), set.iterator_to(d));
+}
