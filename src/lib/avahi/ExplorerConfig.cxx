@@ -13,24 +13,26 @@
 
 #include <net/if.h>
 
+using std::string_view_literals::operator""sv;
+
 namespace Avahi {
 
 bool
-ServiceExplorerConfig::ParseLine(const char *word, FileLineParser &line)
+ServiceExplorerConfig::ParseLine(std::string_view name, FileLineParser &line)
 {
-	if (StringIsEqual(word, "zeroconf_service")) {
+	if (name == "zeroconf_service"sv) {
 		if (!service.empty())
 			throw std::runtime_error{"Duplicate Zeroconf service"};
 
 		service = MakeZeroconfServiceType(line.ExpectValueAndEnd(), "_tcp");
 		return true;
-	} else if (StringIsEqual(word, "zeroconf_domain")) {
+	} else if (name == "zeroconf_domain"sv) {
 		if (!domain.empty())
 			throw std::runtime_error{"Duplicate Zeroconf domain"};
 
 		domain = line.ExpectValueAndEnd();
 		return true;
-	} else if (StringIsEqual(word, "zeroconf_interface")) {
+	} else if (name == "zeroconf_interface"sv) {
 		if (service.empty())
 			throw std::runtime_error{"Zeroconf interface without service"};
 
@@ -39,7 +41,7 @@ ServiceExplorerConfig::ParseLine(const char *word, FileLineParser &line)
 
 		interface = line.ExpectValueAndEnd();
 		return true;
-	} else if (StringIsEqual(word, "zeroconf_protocol")) {
+	} else if (name == "zeroconf_protocol"sv) {
 		if (service.empty())
 			throw std::runtime_error{"Zeroconf protocol without service"};
 

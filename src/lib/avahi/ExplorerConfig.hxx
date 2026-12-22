@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 class FileLineParser;
 
@@ -32,9 +33,9 @@ struct ServiceExplorerConfig {
 	 *
 	 * Throws on error.
 	 *
-	 * @return false if the word was not recognized
+	 * @return false if the name was not recognized
 	 */
-	bool ParseLine(const char *word, FileLineParser &line);
+	bool ParseLine(std::string_view name, FileLineParser &line);
 
 	/**
 	 * Check whether the configuration is formally correct.
