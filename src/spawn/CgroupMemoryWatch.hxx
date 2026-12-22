@@ -59,6 +59,12 @@ public:
 		uint_least64_t usage;
 
 		/**
+		 * The amount of memory which the kernel can reclaim
+		 * cheaply [bytes], regardless of the reserve.
+		 */
+		uint_least64_t reclaimable;
+
+		/**
 		 * "workingset_refault_file" (the total size of page
 		 * cache pages which were faulted in again shortly
 		 * after being reclaimed) [bytes].

@@ -116,12 +116,12 @@ CgroupMemoryWatch::GetEffectiveMemoryUsage(uint_least64_t reserve) const
 	const auto stat = ReadMemoryStat(stat_fd);
 	const uint_least64_t refault_file = stat.refault_file * PAGE_SIZE;
 	if (stat.reclaimable <= reserve)
-		return {usage, refault_file};
+		return {usage, stat.reclaimable, refault_file};
 
 	const uint_least64_t excluded = stat.reclaimable - reserve;
 
 	/* the two files are not read atomically */
-	return {usage > excluded ? usage - excluded : 0, refault_file};
+	return {usage > excluded ? usage - excluded : 0, stat.reclaimable, refault_file};
 }
 
 void
