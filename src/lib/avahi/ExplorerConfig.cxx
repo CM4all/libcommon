@@ -20,31 +20,31 @@ ServiceExplorerConfig::ParseLine(const char *word, FileLineParser &line)
 {
 	if (StringIsEqual(word, "zeroconf_service")) {
 		if (!service.empty())
-			throw LineParser::Error("Duplicate Zeroconf service");
+			throw std::runtime_error{"Duplicate Zeroconf service"};
 
 		service = MakeZeroconfServiceType(line.ExpectValueAndEnd(), "_tcp");
 		return true;
 	} else if (StringIsEqual(word, "zeroconf_domain")) {
 		if (!domain.empty())
-			throw LineParser::Error("Duplicate Zeroconf domain");
+			throw std::runtime_error{"Duplicate Zeroconf domain"};
 
 		domain = line.ExpectValueAndEnd();
 		return true;
 	} else if (StringIsEqual(word, "zeroconf_interface")) {
 		if (service.empty())
-			throw LineParser::Error("Zeroconf interface without service");
+			throw std::runtime_error{"Zeroconf interface without service"};
 
 		if (!interface.empty())
-			throw LineParser::Error("Duplicate Zeroconf interface");
+			throw std::runtime_error{"Duplicate Zeroconf interface"};
 
 		interface = line.ExpectValueAndEnd();
 		return true;
 	} else if (StringIsEqual(word, "zeroconf_protocol")) {
 		if (service.empty())
-			throw LineParser::Error("Zeroconf protocol without service");
+			throw std::runtime_error{"Zeroconf protocol without service"};
 
 		if (protocol != AVAHI_PROTO_UNSPEC)
-			throw LineParser::Error("Duplicate Zeroconf protocol");
+			throw std::runtime_error{"Duplicate Zeroconf protocol"};
 
 		const char *value = line.ExpectValueAndEnd();
 		if (StringIsEqual(value, "inet"))
@@ -52,7 +52,7 @@ ServiceExplorerConfig::ParseLine(const char *word, FileLineParser &line)
 		else if (StringIsEqual(value, "inet6"))
 			protocol = AVAHI_PROTO_INET6;
 		else
-			throw LineParser::Error("Unrecognized Zeroconf protocol");
+			throw std::runtime_error{"Unrecognized Zeroconf protocol"};
 
 		return true;
 	} else
@@ -65,7 +65,7 @@ ServiceExplorerConfig::Check() const
 	if (IsEnabled()) {
 	} else {
 		if (!domain.empty())
-			throw LineParser::Error("Zeroconf service missing");
+			throw std::runtime_error{"Zeroconf service missing"};
 	}
 }
 
