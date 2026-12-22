@@ -55,7 +55,7 @@ PidfdEvent::OnPidfdReady(unsigned) noexcept
 
 	struct rusage rusage;
 	if (my_waitid((idtype_t)P_PIDFD, event.GetFileDescriptor().Get(),
-		      &info, WEXITED|WNOHANG, &rusage) < 0) {
+		      &info, WEXITED|WNOHANG|__WALL, &rusage) < 0) {
 		/* errno==ECHILD can happen if the child has exited
 		   while ZombieReaper was already running (because
 		   many child processes have exited at the same time)
