@@ -142,12 +142,34 @@ SkipPrefix(std::basic_string_view<T> &haystack,
 
 template<typename T>
 constexpr bool
+SkipPrefix(std::basic_string_view<T> &haystack,
+	   T needle) noexcept
+{
+	bool match = haystack.starts_with(needle);
+	if (match)
+		haystack.remove_prefix(1);
+	return match;
+}
+
+template<typename T>
+constexpr bool
 RemoveSuffix(std::basic_string_view<T> &haystack,
 	     std::basic_string_view<T> needle) noexcept
 {
 	bool match = haystack.ends_with(needle);
 	if (match)
 		haystack.remove_suffix(needle.size());
+	return match;
+}
+
+template<typename T>
+constexpr bool
+RemoveSuffix(std::basic_string_view<T> &haystack,
+	     char needle) noexcept
+{
+	bool match = haystack.ends_with(needle);
+	if (match)
+		haystack.remove_suffix(1);
 	return match;
 }
 
