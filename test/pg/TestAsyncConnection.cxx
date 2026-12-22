@@ -11,6 +11,7 @@
 #include "net/SocketError.hxx"
 #include "net/UniqueSocketDescriptor.hxx"
 
+#include <fmt/format.h>
 #include <gtest/gtest.h>
 
 #include <cstdint>
@@ -184,9 +185,11 @@ TEST(AsyncConnection, CopyResponse)
 	CopyServer server;
 
 	EventLoop event_loop;
-	Handler handler{event_loop,
-		"host=127.0.0.1 port=" + std::to_string(server.GetPort()) +
-		" sslmode=disable gssencmode=disable"};
+	Handler handler{
+		event_loop,
+		fmt::format("host=127.0.0.1 port={} sslmode=disable gssencmode=disable"sv,
+			    server.GetPort()),
+	};
 	handler.connection.Connect();
 	event_loop.Run();
 

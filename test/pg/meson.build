@@ -28,6 +28,7 @@ if is_variable('event_dep')
       include_directories: inc,
       dependencies: [
         gtest,
+        fmt_dep,
         pg_dep,
         net_dep,
       ],
