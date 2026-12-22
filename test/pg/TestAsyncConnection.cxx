@@ -187,7 +187,7 @@ TEST(AsyncConnection, CopyResponse)
 	EventLoop event_loop;
 	Handler handler{
 		event_loop,
-		fmt::format("host=127.0.0.1 port={} sslmode=disable gssencmode=disable"sv,
+		fmt::format("host=127.0.0.1 port={} sslmode=disable gssencmode=disable user=dummy"sv,
 			    server.GetPort()),
 	};
 	handler.connection.Connect();
