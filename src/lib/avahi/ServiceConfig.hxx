@@ -10,8 +10,6 @@
 #include <string>
 #include <string_view>
 
-class FileLineParser;
-
 namespace Avahi {
 
 struct Service;
@@ -33,13 +31,11 @@ struct ServiceConfig {
 	}
 
 	/**
-	 * Parse a configuration file line.
+	 * Parse a configuration file setting.
 	 *
 	 * Throws on error.
-	 *
-	 * @return false if the name was not recognized
 	 */
-	bool ParseLine(std::string_view name, FileLineParser &line);
+	void SetOption(std::string_view name, std::string_view value);
 
 	/**
 	 * Check whether the configuration is formally correct.

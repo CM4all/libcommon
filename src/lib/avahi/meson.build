@@ -7,14 +7,6 @@ endif
 avahi_sources = []
 avahi_dependencies = []
 
-if is_variable('io_config_dep')
-  avahi_sources += [
-    'ExplorerConfig.cxx',
-    'ServiceConfig.cxx',
-  ]
-  avahi_dependencies += io_config_dep
-endif
-
 avahi = static_library(
   'avahi',
   'Arch.cxx',
@@ -24,7 +16,9 @@ avahi = static_library(
   'Poll.cxx',
   'Publisher.cxx',
   'Service.cxx',
+  'ServiceConfig.cxx',
   'Explorer.cxx',
+  'ExplorerConfig.cxx',
   'Weight.cxx',
   'TxtUtil.cxx',
   avahi_sources,

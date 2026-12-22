@@ -6,7 +6,6 @@
 #include "Service.hxx"
 #include "Arch.hxx"
 #include "Check.hxx"
-#include "io/config/FileLineParser.hxx"
 #include "util/StringAPI.hxx"
 
 #include <cassert>
@@ -17,38 +16,36 @@ using std::string_view_literals::operator""sv;
 
 namespace Avahi {
 
-bool
-ServiceConfig::ParseLine(std::string_view name, FileLineParser &line)
+void
+ServiceConfig::SetOption(std::string_view name, std::string_view value)
 {
-	if (name == "zeroconf_service"sv) {
+	if (name == "service"sv) {
 		if (!service.empty())
 			throw std::runtime_error{"Duplicate Zeroconf service"};
 
-		service = MakeZeroconfServiceType(line.ExpectValueAndEnd(), "_tcp");
-		return true;
-	} else if (name == "zeroconf_domain"sv) {
+		service = MakeZeroconfServiceType(value, "_tcp"sv);
+	} else if (name == "domain"sv) {
 		if (!domain.empty())
 			throw std::runtime_error{"Duplicate Zeroconf domain"};
 
-		domain = line.ExpectValueAndEnd();
-		return true;
-	} else if (name == "zeroconf_interface"sv) {
+		domain = value;
+	} else if (name == "interface"sv) {
 		if (service.empty())
 			throw std::runtime_error{"Zeroconf interface without service"};
 
 		if (!interface.empty())
 			throw std::runtime_error{"Duplicate Zeroconf interface"};
 
-		interface = line.ExpectValueAndEnd();
-		return true;
-	} else if (name == "zeroconf_weight"sv) {
+		interface = value;
+	} else if (name == "weight"sv) {
 		if (service.empty())
 			throw std::runtime_error{"zeroconf_weight without zeroconf_service"};
 
 		if (weight >= 0)
 			throw std::runtime_error{"Duplicate zeroconf_weight"};
 
-		const char *s = line.ExpectValueAndEnd();
+		const std::string copy{value};
+		const char *s = copy.c_str();
 
 		char *endptr;
 		weight = strtod(s, &endptr);
@@ -57,26 +54,21 @@ ServiceConfig::ParseLine(std::string_view name, FileLineParser &line)
 
 		if (!(weight > 0 && weight <= 1e6f))
 			throw std::runtime_error{"Bad zeroconf_weight value"};
-
-		return true;
-	} else if (name == "zeroconf_protocol"sv) {
+	} else if (name == "protocol"sv) {
 		if (service.empty())
 			throw std::runtime_error{"Zeroconf protocol without service"};
 
 		if (protocol != AVAHI_PROTO_UNSPEC)
 			throw std::runtime_error{"Duplicate Zeroconf protocol"};
 
-		const char *value = line.ExpectValueAndEnd();
-		if (StringIsEqual(value, "inet"))
+		if (value == "inet"sv)
 			protocol = AVAHI_PROTO_INET;
-		else if (StringIsEqual(value, "inet6"))
+		else if (value == "inet6"sv)
 			protocol = AVAHI_PROTO_INET6;
 		else
 			throw std::runtime_error{"Unrecognized Zeroconf protocol"};
-
-		return true;
 	} else
-		return false;
+		throw std::runtime_error{"Unrecognized Zeroconf option"};
 }
 
 void
