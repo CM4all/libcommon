@@ -37,6 +37,6 @@ public:
 	 * exit.  If it does not, a timer will trigger sending SIGKILL
 	 * after some time.
 	 */
-	void Kill(std::unique_ptr<PidfdEvent> pidfd,
+	void Kill(std::unique_ptr<PidfdEvent> &&pidfd,
 		  int signo) noexcept;
 };

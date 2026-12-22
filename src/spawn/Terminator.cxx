@@ -82,7 +82,7 @@ ChildProcessTerminator::~ChildProcessTerminator() noexcept
 }
 
 void
-ChildProcessTerminator::Kill(std::unique_ptr<PidfdEvent> pidfd,
+ChildProcessTerminator::Kill(std::unique_ptr<PidfdEvent> &&pidfd,
 			   int signo) noexcept
 {
 	++stats.n_signals;
