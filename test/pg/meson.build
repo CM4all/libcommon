@@ -23,6 +23,7 @@ if is_variable('event_dep')
     'TestAsyncPg',
     executable(
       'TestAsyncPg',
+      'TestAsyncConnection.cxx',
       'TestSharedConnection.cxx',
       include_directories: inc,
       dependencies: [
