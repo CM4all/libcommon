@@ -4,14 +4,14 @@
 
 #include "Check.hxx"
 #include "util/CharUtil.hxx"
+#include "util/StringCompare.hxx"
 
 #include <fmt/format.h>
 
+#include <cassert>
 #include <stdexcept>
 
-#include <assert.h>
-#include <string.h>
-#include <stdio.h>
+using std::string_view_literals::operator""sv;
 
 using std::string_view_literals::operator""sv;
 
@@ -38,33 +38,30 @@ CheckZeroconfServiceName(std::string_view name)
 }
 
 void
-CheckZeroconfServiceType(const char *type)
+CheckZeroconfServiceType(std::string_view type)
 {
-	size_t length = strlen(type);
-
-	if (*type != '_')
+	if (!SkipPrefix(type, '_'))
 		throw std::runtime_error("Service type must begin with an underscore");
 
-	if (length < 5 || (memcmp(type + length - 5, "._udp", 5) != 0 &&
-			   memcmp(type + length - 5, "._tcp", 5)))
+	if (!SkipPrefix(type, "._tcp"sv) &&
+	    !SkipPrefix(type, "._udp"sv))
 		throw std::runtime_error("Service type must end with '._tcp' or '._udp'");
 
-	CheckZeroconfServiceName({type + 1, type + length - 5});
+	CheckZeroconfServiceName(type);
 }
 
 std::string
-MakeZeroconfServiceType(const char *value, const char *default_suffix)
+MakeZeroconfServiceType(std::string_view value, std::string_view default_suffix)
 {
-	assert(value != nullptr);
-	assert(default_suffix != nullptr);
-	assert(strcmp(default_suffix, "_tcp") == 0 ||
-	       strcmp(default_suffix, "_udp") == 0);
+	assert(default_suffix == "_tcp"sv ||
+	       default_suffix == "_udp"sv);
 
-	if (*value == '_' && strchr(value, '.') != nullptr) {
+	if (value.starts_with('_') && value.find('.') != value.npos) {
 		/* this is a fully-qualified service type - validate it and
 		   return it as-is */
 		CheckZeroconfServiceType(value);
-		return value;
+
+		return std::string{value};
 	} else {
 		/* this is a bare service name - validate it and add
 		   prefix/suffix */

@@ -20,7 +20,7 @@ CheckZeroconfServiceName(std::string_view name);
  * thrown.
  */
 void
-CheckZeroconfServiceType(const char *type);
+CheckZeroconfServiceType(std::string_view type);
 
 /**
  * Generate a Zeroconf service type from the given configuration
@@ -35,4 +35,4 @@ CheckZeroconfServiceType(const char *type);
  * (without the leading dot); valid values are "_tcp" and "_udp"
  */
 std::string
-MakeZeroconfServiceType(const char *value, const char *default_suffix);
+MakeZeroconfServiceType(std::string_view value, std::string_view default_suffix);
