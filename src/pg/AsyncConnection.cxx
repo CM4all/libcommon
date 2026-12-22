@@ -6,6 +6,7 @@
 #include "Error.hxx"
 #include "util/Exception.hxx"
 
+#include <stdexcept>
 #include <utility> // for std::unreachable()
 
 namespace Pg {
@@ -172,12 +173,26 @@ AsyncConnection::PollReconnect() noexcept
 	Poll(Connection::PollReconnect());
 }
 
+[[gnu::const]]
+static constexpr bool
+IsCopy(ExecStatusType status) noexcept
+{
+	return status == PGRES_COPY_OUT || status == PGRES_COPY_IN ||
+		status == PGRES_COPY_BOTH;
+}
+
 inline void
 AsyncConnection::PollResult()
 {
 	while (!IsBusy()) {
 		auto result = ReceiveResult();
 		const bool had_result = result.IsDefined();
+
+		if (had_result && IsCopy(result.GetStatus()))
+			/* not supported; libpq would keep returning
+			   this result forever */
+			throw std::runtime_error{"Unexpected COPY response"};
+
 		if (result_handler != nullptr) {
 			delayed_reconnect = false;
 
