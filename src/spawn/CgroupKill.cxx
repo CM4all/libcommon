@@ -132,7 +132,10 @@ KillCgroup(FileDescriptor cgroup_procs_fd, int sig)
 		if (line.empty())
 			continue;
 
-		if (auto pid = ParseInteger<pid_t>(line)) {
+		/* 0 means the process is not visible in our PID
+		   namespace (or is already gone), but kill(0)
+		   would signal our own process group */
+		if (auto pid = ParseInteger<pid_t>(line); pid && *pid > 0) {
 			found = true;
 
 			// TODO: check for kill() failures?
