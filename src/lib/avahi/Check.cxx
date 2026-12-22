@@ -5,11 +5,15 @@
 #include "Check.hxx"
 #include "util/CharUtil.hxx"
 
+#include <fmt/format.h>
+
 #include <stdexcept>
 
 #include <assert.h>
 #include <string.h>
 #include <stdio.h>
+
+using std::string_view_literals::operator""sv;
 
 void
 CheckZeroconfServiceName(std::string_view name)
@@ -66,8 +70,6 @@ MakeZeroconfServiceType(const char *value, const char *default_suffix)
 		   prefix/suffix */
 		CheckZeroconfServiceName(value);
 
-		char buffer[32];
-		snprintf(buffer, sizeof(buffer), "_%s.%s", value, default_suffix);
-		return buffer;
+		return fmt::format("_{}.{}"sv, value, default_suffix);
 	}
 }
