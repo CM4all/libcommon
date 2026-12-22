@@ -86,7 +86,7 @@ class SpawnServerClient final : public SpawnService {
 	 */
 	unsigned n_pending_execs = 0;
 
-	static constexpr unsigned THROTTLE_EXECS_THRESHOLD = 8;
+	static constexpr unsigned THROTTLE_EXECS_THRESHOLD = 16;
 
 	const bool cgroups;
 
